@@ -1,12 +1,13 @@
 // Sunset sky with a sun disc, fog, sea, and the sun light that casts soft shadows.
 import * as THREE from 'three';
+import { texture } from '../core/textures.js';
 import { SHORE_LIMIT } from '../config.js';
 
-const SUN_DIR = new THREE.Vector3(-0.45, 0.3, 0.84).normalize();
-const HORIZON = 0xe8906a;
+const SUN_DIR = new THREE.Vector3(-0.30, 0.24, 0.91).normalize();
+const HORIZON = 0xe1a58b;
 
 export function createSky(scene) {
-  scene.fog = new THREE.Fog(HORIZON, 90, 520);
+  scene.fog = new THREE.FogExp2(HORIZON, 0.0052);
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(800, 32, 16),
@@ -14,19 +15,20 @@ export function createSky(scene) {
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { sunDir: { value: SUN_DIR }, horizon: { value: new THREE.Color(HORIZON) } },
+      uniforms: { sunDir: { value: SUN_DIR }, sunsetMap: { value: texture('sunset-environment.webp', { repeat: false }) } },
       vertexShader: `varying vec3 vDir;
         void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform vec3 sunDir; uniform vec3 horizon; varying vec3 vDir;
+      fragmentShader: `uniform vec3 sunDir; uniform sampler2D sunsetMap; varying vec3 vDir;
         void main() {
           vec3 d = normalize(vDir);
-          float h = max(d.y, 0.0);
-          vec3 c = mix(horizon, vec3(0.55, 0.20, 0.33), smoothstep(0.0, 0.22, h));
-          c = mix(c, vec3(0.05, 0.07, 0.22), smoothstep(0.18, 0.75, h));
-          float s = max(dot(d, sunDir), 0.0);
-          c += vec3(1.0, 0.5, 0.2) * pow(s, 12.0) * 0.45;
-          c = mix(c, vec3(1.0, 0.9, 0.65), smoothstep(0.9985, 0.9991, s));
+          float longitude = atan(d.x, d.z) - atan(sunDir.x, sunDir.z);
+          vec2 uv = vec2(fract(longitude / 6.2831853 + 0.5), asin(d.y) / 3.14159265 + 0.5);
+          vec3 c = texture2D(sunsetMap, uv).rgb;
+          float alignment = max(dot(d, sunDir), 0.0);
+          c += vec3(1.2, 0.46, 0.12) * pow(alignment, 90.0) * 0.30;
+          c += vec3(5.0, 2.5, 0.85) * smoothstep(0.9994, 0.99975, alignment);
           gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     }),
@@ -56,14 +58,14 @@ export function createSky(scene) {
   sea.position.set(0, -0.05, SHORE_LIMIT + 4 + 350);
   scene.add(sea);
 
-  scene.add(new THREE.HemisphereLight(0xb9a6ff, 0x5a4038, 1.7));
-  const sun = new THREE.DirectionalLight(0xffb377, 2.4);
+  scene.add(new THREE.HemisphereLight(0xd2e1fc, 0xa89a87, 2.0));
+  const sun = new THREE.DirectionalLight(0xffc087, 2.8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 400 });
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 400 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.05;
-  sun.shadow.radius = 3;
+  sun.shadow.radius = 2.4;
   scene.add(sun, sun.target);
 
   return {

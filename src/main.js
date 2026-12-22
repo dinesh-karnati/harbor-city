@@ -3,11 +3,9 @@ import * as THREE from 'three';
 import { createInput } from './core/input.js';
 import { createHud } from './ui/hud.js';
 import { createGame } from './game.js';
+import { createVisuals } from './core/visuals.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -16,11 +14,12 @@ const input = createInput(renderer.domElement);
 const hud = createHud({ onPlay: () => input.lock() });
 const game = createGame(scene, camera, input, hud);
 game.prime();
+const visuals = createVisuals(renderer, scene, camera);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  visuals.resize();
 });
 
 const timer = new THREE.Timer();
@@ -28,7 +27,7 @@ renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 1 / 30);
   if (!hud.paused) game.update(dt);
-  renderer.render(scene, camera);
+  visuals.render(now);
   input.endFrame();
 });
 

@@ -1,8 +1,44 @@
 // Every geometry and material in the game is created once, here, and shared.
 import * as THREE from 'three';
+import { texture } from './textures.js';
 
 const lambert = (color) => new THREE.MeshLambertMaterial({ color });
 const basic = (color) => new THREE.MeshBasicMaterial({ color });
+const surface = (name, meters, color = 0xffffff) => {
+  const material = new THREE.MeshLambertMaterial({ color, map: texture(name + '.webp') });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.surfaceMeters = { value: meters };
+    shader.vertexShader = worldCoordinates(shader.vertexShader, 'vSurfacePos');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfacePos; uniform float surfaceMeters;')
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vSurfacePos.xz / surfaceMeters);');
+  };
+  return material;
+};
+
+// World-space UVs keep texture scale consistent across differently sized instances.
+function worldCoordinates(source, varying) {
+  return source.replace('#include <common>', '#include <common>\nvarying vec3 ' + varying + ';')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 detailWorld = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        detailWorld = instanceMatrix * detailWorld;
+      #endif
+      ${varying} = (modelMatrix * detailWorld).xyz;`);
+}
+
+function softPool() {
+  const size = 64, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const d = Math.hypot((x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1);
+    const i = (y * size + x) * 4;
+    pixels.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - d) ** 2)], i);
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
 export const geo = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -11,63 +47,76 @@ export const geo = {
   flat: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   disc: new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2),
   trunk: new THREE.CylinderGeometry(0.18, 0.28, 3, 6).translate(0, 1.5, 0),
-  canopy: new THREE.IcosahedronGeometry(1.7, 0).translate(0, 4, 0),
+  canopy: new THREE.IcosahedronGeometry(1.55, 1),
+  capsule: new THREE.CapsuleGeometry(0.5, 0.5, 3, 8),
   pole: new THREE.CylinderGeometry(0.09, 0.13, 1, 6).translate(0, 0.5, 0),
   sphere: new THREE.SphereGeometry(0.5, 8, 6),
 };
 
 export const mat = {
-  asphalt: lambert(0x2c2c35),
-  sidewalk: lambert(0x8f8a8c),
-  grass: lambert(0x3f6b3a),
-  sand: lambert(0xc9a878),
+  asphalt: surface('asphalt', 5, 0xcfc9c5),
+  sidewalk: surface('sidewalk', 3.6, 0xe7e4df),
+  grass: surface('grass', 5, 0xc8d4b0),
+  sand: surface('sand', 6, 0xf1d4b5),
   paint: lambert(0xe8e4d8),
   centre: lambert(0xe0b23c),
-  roof: lambert(0x34343d),
+  roof: lambert(0x58585b),
+  trim: lambert(0x847d72),
+  storefront: lambert(0x293b40),
+  storefrontGlass: new THREE.MeshLambertMaterial({ color: 0x46545a, emissive: 0x342219, emissiveIntensity: 0.3 }),
+  wood: lambert(0x765039),
+  planter: lambert(0x555c5a),
+  sign: lambert(0x245350),
+  white: lambert(0xeee5d6),
   trunk: lambert(0x5a4030),
-  leaves: lambert(0x3c6e44),
+  leaves: lambert(0xd0dfb7),
   metal: lambert(0x3a3d45),
   wall: lambert(0x6e6468),
-  lampGlow: basic(0xffd9a0),
+  lampGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.7, 0.68) }),
   signal: basic(0xffffff),
   pool: new THREE.MeshBasicMaterial({
-    color: 0xffb566, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending,
+    color: 0xffb566, map: softPool(), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending,
   }),
   carDark: lambert(0x1c2029),
   carLights: new THREE.MeshBasicMaterial({ vertexColors: true }),
   cloth: lambert(0xffffff),
   skin: lambert(0xd8a67f),
-  jacket: lambert(0xd64550),
-  jeans: lambert(0x2b3a55),
+  jacket: lambert(0x28363d),
+  jacketTrim: lambert(0xb46031),
+  jeans: lambert(0x303638),
+  shoes: lambert(0xded8c8),
   hair: lambert(0x2a1d16),
 };
 
-/** Building walls: a grid of windows, some lit, drawn in the shader from world position. */
-export function createFacadeMaterial() {
-  const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
+// Four photo-texture facade variations. Bright warm pixels become real emissive
+// window highlights, instead of painting all windows the same flat color.
+const facades = [
+  ['brick', 11.2, 12.8],
+  ['deco', 9.6, 9.6],
+  ['glass', 11.2, 12.8],
+  ['concrete', 11.2, 12.8],
+];
+export const facadeCount = facades.length;
+export function createFacadeMaterial(index) {
+  const [name, tileWidth, tileHeight] = facades[index];
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texture('facade-' + name + '.webp') });
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadePos;\nvarying vec3 vFacadeNormal;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vec4 facadeWorld = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          facadeWorld = instanceMatrix * facadeWorld;
-        #endif
-        vFacadePos = (modelMatrix * facadeWorld).xyz;
-        vFacadeNormal = normal;`);
+    shader.uniforms.facadeScale = { value: new THREE.Vector2(tileWidth, tileHeight) };
+    shader.vertexShader = worldCoordinates(shader.vertexShader, 'vFacadePos')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadeNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacadeNormal = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadePos;\nvarying vec3 vFacadeNormal;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadePos; varying vec3 vFacadeNormal; uniform vec2 facadeScale;')
+      .replace('#include <map_fragment>', `
+        float along = abs(vFacadeNormal.x) > 0.5 ? vFacadePos.z : vFacadePos.x;
+        vec3 facadeSample = texture2D(map, vec2(along, vFacadePos.y) / facadeScale).rgb;
+        diffuseColor.rgb *= abs(vFacadeNormal.y) < 0.5 ? facadeSample : vec3(0.22);
+      `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (abs(vFacadeNormal.y) < 0.5) {
-          float along = abs(vFacadeNormal.x) > 0.5 ? vFacadePos.z : vFacadePos.x;
-          vec2 cell = vec2(along / 2.4, vFacadePos.y / 3.2);
-          vec2 f = fract(cell);
-          float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.78);
-          float n = fract(sin(dot(floor(cell) + floor(vFacadePos.xz / 62.0) * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
-          float lit = step(0.62, n);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.10, 0.17), win);
-          vec3 glow = mix(vec3(1.0, 0.68, 0.32), vec3(0.45, 0.8, 1.0), step(0.93, n));
-          totalEmissiveRadiance += glow * win * lit * 0.95;
+          float warm = smoothstep(0.15, 0.38, facadeSample.r - facadeSample.b);
+          float bright = smoothstep(0.27, 0.55, facadeSample.g) * smoothstep(0.48, 0.82, facadeSample.r);
+          totalEmissiveRadiance += facadeSample * warm * bright * 2.2;
         }`);
   };
   return material;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   BLOCKS, BLOCK, ROAD, CURB_HEIGHT, roadLine, ROAD_EDGE, WORLD_LIMIT, SHORE_LIMIT,
 } from '../config.js';
-import { geo, mat, instances, createFacadeMaterial } from '../core/materials.js';
+import { geo, mat, instances, createFacadeMaterial, facadeCount } from '../core/materials.js';
 
 export function buildCity(scene, layout) {
   const slab = (material, x, z, sx, sz, y) => {
@@ -39,6 +39,8 @@ export function buildCity(scene, layout) {
   const dashes = [];
   const centres = [];
   const zebra = [];
+  const edges = [];
+  const stopBars = [];
   for (let i = 0; i <= BLOCKS; i++) {
     const line = roadLine(i);
     for (let j = 0; j < BLOCKS; j++) {
@@ -48,6 +50,14 @@ export function buildCity(scene, layout) {
           dashes.push({ x: line + off, y: 0.02, z: start + d, sx: 0.12, sz: 2 });
           dashes.push({ x: start + d, y: 0.02, z: line + off, sx: 2, sz: 0.12 });
         }
+      }
+      for (const off of [-6.55, 6.55]) {
+        edges.push({ x: line + off, y: 0.022, z: start + BLOCK / 2, sx: 0.10, sz: BLOCK - 7 });
+        edges.push({ x: start + BLOCK / 2, y: 0.022, z: line + off, sx: BLOCK - 7, sz: 0.10 });
+      }
+      for (const end of [start + 4.1, start + BLOCK - 4.1]) {
+        stopBars.push({ x: line, y: 0.024, z: end, sx: 11.6, sz: 0.28 });
+        stopBars.push({ x: end, y: 0.024, z: line, sx: 0.28, sz: 11.6 });
       }
       for (const off of [-0.18, 0.18]) {
         centres.push({ x: line + off, y: 0.02, z: start + BLOCK / 2, sx: 0.14, sz: BLOCK - 8 });
@@ -63,27 +73,61 @@ export function buildCity(scene, layout) {
   }
   scene.add(instances(geo.flat, mat.paint, dashes, { receive: true }));
   scene.add(instances(geo.flat, mat.centre, centres, { receive: true }));
-  scene.add(instances(geo.flat, mat.paint, zebra, { receive: true }));
+  scene.add(instances(geo.flat, mat.paint, [...zebra, ...edges, ...stopBars], { receive: true }));
 
-  // Buildings: one instanced box for walls, one for roofs.
-  const walls = layout.buildings.map((b) => ({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d, color: b.color }));
+  // Keep the original collision boxes and parcels. Each of the four facade
+  // materials is drawn as one batch, with world-space texture coordinates.
+  const walls = Array.from({ length: facadeCount }, () => []);
+  layout.buildings.forEach((b, i) => {
+    walls[i % facadeCount].push({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d });
+  });
+  walls.forEach((batch, i) => scene.add(instances(geo.pillar, createFacadeMaterial(i), batch, { cast: true, receive: true })));
   const roofs = layout.buildings.flatMap((b) => [
-    { x: b.x, y: b.h, z: b.z, sx: b.w + 0.5, sy: 0.4, sz: b.d + 0.5 },
-    { x: b.x + b.w * 0.18, y: b.h + 0.4, z: b.z - b.d * 0.15, sx: b.w * 0.3, sy: 1.6, sz: b.d * 0.3 },
+    { x: b.x, y: b.h, z: b.z, sx: b.w + 0.32, sy: 0.35, sz: b.d + 0.32 },
+    { x: b.x + b.w * 0.18, y: b.h + 0.4, z: b.z - b.d * 0.15, sx: b.w * 0.29, sy: 1.6, sz: b.d * 0.32 },
   ]);
-  scene.add(instances(geo.pillar, createFacadeMaterial(), walls, { cast: true, receive: true }));
-  scene.add(instances(geo.pillar, mat.roof, roofs, { cast: true }));
+  const trim = [];
+  const storefronts = [];
+  const glass = [];
+  layout.buildings.forEach((b, i) => {
+    trim.push({ x: b.x, y: 0.08, z: b.z, sx: b.w + 0.09, sy: 0.35, sz: b.d + 0.09 });
+    trim.push({ x: b.x, y: 3.35, z: b.z, sx: b.w + 0.20, sy: 0.18, sz: b.d + 0.20 });
+    if (i % 4 === 1) {
+      for (let y = 12.8; y < b.h - 0.8; y += 12.8) trim.push({ x: b.x, y, z: b.z, sx: b.w + 0.13, sy: 0.12, sz: b.d + 0.13 });
+    }
+    // Shallow street-level storefronts sit directly on the existing wall,
+    // never move or enlarge its collision geometry.
+    for (const side of [-1, 1]) {
+      const z = b.z + side * (b.d / 2 + 0.035);
+      for (let x = b.x - b.w / 2 + 2.0; x < b.x + b.w / 2 - 1.1; x += 3.35) {
+        storefronts.push({ x, y: 1.55, z, sx: 2.70, sy: 2.65, sz: 0.13 });
+        glass.push({ x, y: 1.60, z: z + side * 0.073, sx: 2.37, sy: 2.30, sz: 0.025 });
+      }
+    }
+  });
+  scene.add(instances(geo.pillar, mat.roof, roofs, { cast: true, receive: true }));
+  scene.add(instances(geo.pillar, mat.trim, trim, { receive: true }));
+  scene.add(instances(geo.box, mat.storefront, storefronts, { receive: true }));
+  scene.add(instances(geo.box, mat.storefrontGlass, glass, { receive: true }));
 
+  // Sculpted, multi-lobed foliage with subtle color variation, still only
+  // two draw batches (trunks and crowns) for every single tree.
   const trees = layout.trees.map((t) => ({ x: t.x, z: t.z, sx: t.s, sy: t.s, sz: t.s, ry: t.x }));
+  const canopies = layout.trees.flatMap((t, i) => [
+    { x: t.x, y: 3.85 * t.s, z: t.z, sx: t.s, sy: t.s * 1.18, sz: t.s, ry: i, color: 0x7f9b69 },
+    { x: t.x - 0.62 * t.s, y: 3.55 * t.s, z: t.z + 0.45 * t.s, sx: t.s * 0.75, sy: t.s * 0.82, sz: t.s * 0.78, ry: i, color: 0x91ad7c },
+    { x: t.x + 0.63 * t.s, y: 4.05 * t.s, z: t.z - 0.3 * t.s, sx: t.s * 0.73, sy: t.s * 0.80, sz: t.s * 0.73, ry: -i, color: 0x577d53 },
+  ]);
   scene.add(instances(geo.trunk, mat.trunk, trees, { cast: true }));
-  scene.add(instances(geo.canopy, mat.leaves, trees, { cast: true }));
+  scene.add(instances(geo.canopy, mat.leaves, canopies, { cast: true, receive: true }));
 
   // Street lights: pole, arm, glowing head, and a painted light pool instead of a real light.
   const out = (l, d) => ({ x: l.x + Math.sin(l.yaw) * d, z: l.z + Math.cos(l.yaw) * d });
   scene.add(instances(geo.pole, mat.metal, layout.lamps.map((l) => ({ x: l.x, z: l.z, sy: 5.5 })), { cast: true }));
   scene.add(instances(geo.box, mat.metal, layout.lamps.map((l) => ({ ...out(l, 0.6), y: 5.5, sx: 0.1, sy: 0.1, sz: 1.3, ry: l.yaw }))));
   scene.add(instances(geo.box, mat.lampGlow, layout.lamps.map((l) => ({ ...out(l, 1.2), y: 5.4, sx: 0.35, sy: 0.18, sz: 0.6, ry: l.yaw }))));
-  scene.add(instances(geo.disc, mat.pool, layout.lamps.map((l) => ({ ...out(l, 1.8), y: 0.18, sx: 3.2, sz: 3.2 }))));
+  scene.add(instances(geo.flat, mat.pool, layout.lamps.map((l) => ({ ...out(l, 1.8), y: 0.18, sx: 8, sz: 8 }))));
+  buildStreetProps(scene, layout);
 
   // Boundary wall on the three landward sides.
   const W = WORLD_LIMIT;
@@ -94,4 +138,50 @@ export function buildCity(scene, layout) {
     { x: 0, z: -W - 0.5, sx: W * 2 + 2, sy: 1.2, sz: 1 },
     { x: 0, z: SHORE_LIMIT + 0.5, sx: W * 2 + 2, sy: 0.3, sz: 0.4 },
   ], { cast: true, receive: true }));
+}
+
+// Small visual street fixtures, positioned on the park lawns and at existing
+// lamp/tree bases, not on driving lanes or the pedestrian route.
+function buildStreetProps(scene, layout) {
+  const treePits = layout.trees.map(t => ({ x: t.x, z: t.z, y: 0.16, sx: 1.55 * t.s, sy: 0.04, sz: 1.55 * t.s }));
+  const seats = [], supports = [], bins = [], lids = [], posts = [], signBoards = [];
+  for (const b of layout.blocks) {
+    if (b.park) {
+      for (const x of [b.minX + 10, b.maxX - 10]) {
+        const z = b.minZ + 7;
+        seats.push({ x, y: 0.68, z, sx: 2.4, sy: 0.14, sz: 0.65 });
+        seats.push({ x, y: 1.05, z: z + 0.28, sx: 2.4, sy: 0.42, sz: 0.10 });
+        for (const off of [-0.8, 0.8]) supports.push({ x: x + off, y: 0.15, z, sx: 0.12, sy: 0.48, sz: 0.52 });
+      }
+    }
+    const x = b.minX + 2.2, z = b.minZ + 2.2;
+    posts.push({ x, z, sy: 3.2 });
+    signBoards.push({ x, z, y: 3.05, sx: 1.75, sy: 0.36, sz: 0.08, ry: 0 });
+    signBoards.push({ x, z, y: 2.65, sx: 1.60, sy: 0.34, sz: 0.08, ry: Math.PI / 2 });
+    bins.push({ x: b.maxX - 1.1, z: b.minZ + 15.1, y: 0.15, sx: 0.62, sy: 0.88, sz: 0.62 });
+    lids.push({ x: b.maxX - 1.1, z: b.minZ + 15.1, y: 1.03, sx: 0.7, sy: 0.09, sz: 0.7 });
+  }
+  scene.add(instances(geo.pillar, mat.planter, treePits, { receive: true }));
+  scene.add(instances(geo.box, mat.wood, seats, { receive: true }));
+  scene.add(instances(geo.pillar, mat.metal, [...supports, ...bins, ...lids], { receive: true }));
+  scene.add(instances(geo.pole, mat.metal, posts));
+  scene.add(instances(geo.box, mat.sign, signBoards));
+  // One shared street-name map; sign text is original to Harbor City.
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#204944'; ctx.fillRect(0, 0, 256, 64);
+  ctx.strokeStyle = '#dfe4d5'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
+  ctx.font = 'bold 27px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8f4dc'; ctx.fillText('HARBOR AVE', 128, 33);
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+  const signMaterial = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+  const signFaces = signBoards.flatMap(s => {
+    const dx = Math.sin(s.ry) * 0.044, dz = Math.cos(s.ry) * 0.044;
+    return [
+      { ...s, x: s.x + dx, z: s.z + dz, sz: 1 },
+      { ...s, x: s.x - dx, z: s.z - dz, sz: 1, ry: s.ry + Math.PI },
+    ];
+  });
+  scene.add(instances(new THREE.PlaneGeometry(1, 1), signMaterial, signFaces));
 }
