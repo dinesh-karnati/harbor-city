@@ -2,17 +2,38 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from '../core/materials.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { assetUrl } from '../core/textures.js';
 
-const block = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+const block = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+const rounded = (w, h, d, r, x, y, z) => new RoundedBoxGeometry(w, h, d, 1, r).translate(x, y, z);
+function cabin() {
+  const mesh = new THREE.BoxGeometry(1.65, 0.53, 2.35);
+  const pos = mesh.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) > 0) {
+      pos.setX(i, pos.getX(i) * 0.77);
+      pos.setZ(i, pos.getZ(i) * 0.62 - 0.16);
+    }
+  }
+  mesh.computeVertexNormals();
+  return mesh.translate(0, 1.27, -0.25).toNonIndexed();
+}
 
 const paintGeometry = mergeGeometries([
-  block(2.0, 0.6, 4.4, 0, 0.72, 0),
-  block(1.72, 0.12, 2.0, 0, 1.6, -0.3),
+  rounded(1.99, 0.61, 4.34, 0.18, 0, 0.73, 0),
+  rounded(1.30, 0.10, 1.53, 0.06, 0, 1.56, -0.40),
+  rounded(1.80, 0.12, 1.20, 0.06, 0, 1.015, 1.26),
+  rounded(1.72, 0.12, 0.66, 0.06, 0, 1.015, -1.68),
+  block(0.11, 0.45, 0.10, 0.73, 1.27, -0.22),
+  block(0.11, 0.45, 0.10, -0.73, 1.27, -0.22),
 ]);
 
-const wheel = (x, z) => new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateZ(Math.PI / 2).translate(x, 0.42, z);
+const wheel = (x, z) => new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12).rotateZ(Math.PI / 2).translate(x, 0.42, z).toNonIndexed();
 const darkGeometry = mergeGeometries([
-  block(1.7, 0.52, 2.2, 0, 1.28, -0.3),
+  cabin(),
+  rounded(1.55, 0.15, 0.17, 0.04, 0, 0.58, 2.10),
+  rounded(1.70, 0.12, 0.19, 0.04, 0, 0.48, -2.1),
   wheel(-0.95, 1.4), wheel(0.95, 1.4), wheel(-0.95, -1.4), wheel(0.95, -1.4),
 ]);
 
@@ -23,15 +44,18 @@ function tinted(geometry, hex) {
   geometry.setAttribute('color', new THREE.BufferAttribute(data, 3));
   return geometry;
 }
+const wheelRims = mergeGeometries([-1, 1].flatMap(side => [-1.4, 1.4].map(z =>
+  new THREE.CylinderGeometry(0.23, 0.23, 0.03, 10).rotateZ(Math.PI / 2).translate(side * 1.09, 0.42, z).toNonIndexed())));
+const rimMaterial = new THREE.MeshLambertMaterial({ color: 0xa3aaaf });
 const lightGeometry = mergeGeometries([
-  tinted(block(0.42, 0.18, 0.06, -0.65, 0.8, 2.22), 0xfff1c4),
-  tinted(block(0.42, 0.18, 0.06, 0.65, 0.8, 2.22), 0xfff1c4),
-  tinted(block(0.42, 0.18, 0.06, -0.65, 0.8, -2.22), 0xff2a2a),
-  tinted(block(0.42, 0.18, 0.06, 0.65, 0.8, -2.22), 0xff2a2a),
+  tinted(block(0.42, 0.18, 0.06, -0.65, 0.8, 2.22), 0xffeecc),
+  tinted(block(0.42, 0.18, 0.06, 0.65, 0.8, 2.22), 0xffeecc),
+  tinted(block(0.42, 0.18, 0.06, -0.65, 0.8, -2.22), 0xff4338),
+  tinted(block(0.42, 0.18, 0.06, 0.65, 0.8, -2.22), 0xff4338),
 ]);
 
-const paints = [0xd9443f, 0xf2b632, 0x2f7fd6, 0x2fb59b, 0xe8e8ee, 0x8d4fd0, 0x3a3f4b]
-  .map((c) => new THREE.MeshLambertMaterial({ color: c }));
+const paints = [0xb85b25, 0xc2a45e, 0x38678a, 0x427d71, 0xd5d8d9, 0x5e516c, 0x3a3f4b]
+  .map((c) => new THREE.MeshPhongMaterial({ color: c, shininess: 45, specular: 0x8f8a83 }));
 
 export function createCarModel(scene, colorIndex) {
   const root = new THREE.Group();
@@ -39,7 +63,7 @@ export function createCarModel(scene, colorIndex) {
   const dark = new THREE.Mesh(darkGeometry, mat.carDark);
   body.castShadow = true;
   dark.castShadow = true;
-  root.add(body, dark, new THREE.Mesh(lightGeometry, mat.carLights));
+  root.add(body, dark, new THREE.Mesh(lightGeometry, mat.carLights), new THREE.Mesh(wheelRims, rimMaterial));
   scene.add(root);
   return {
     root,
