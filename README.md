@@ -1,2 +1,68 @@
-# harbor-city
-Browser open-world prototype: walk and drive around a coastal city at sunset. Three.js + Vite.
+# Harbor City
+
+A small open-world prototype: a coastal city at sunset that you can walk and drive around. Three.js + Vite.
+
+**Play it:** https://dinesh-karnati.github.io/harbor-city/
+
+## Run it
+
+With Node.js installed (20.19 or newer), from the project folder:
+
+```bash
+npm install
+npm run dev
+```
+
+Then open the address it prints (usually http://localhost:5173).
+
+Tests: `npm test`. Production build: `npm run build`, then `npm run preview`.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D | Move or drive (S reverses) |
+| Shift | Sprint |
+| Space | Jump on foot, brake in a car |
+| Mouse | Look (click Play to capture it, or click and drag) |
+| E | Get in or out of a car |
+| Esc | Pause |
+
+## Code
+
+| Folder | Holds |
+|---|---|
+| `src/core` | input, collision, shared geometries and materials |
+| `src/world` | city layout, meshes, sky and sea, traffic lights |
+| `src/player` | walking physics, character model, follow camera |
+| `src/cars` | driving physics, car model, enter/exit, NPC traffic |
+| `src/npc` | pedestrians |
+| `src/ui` | menu and on-screen display |
+| `src/game.js` | puts it together, one frame at a time |
+
+## Simplifications
+
+- Characters and cars are built from boxes and cylinders. Wheels do not spin or steer.
+- Street lamps glow and paint a pool of light on the ground but cast no real light.
+- Only the sun casts shadows, in a box that follows you.
+- Cars do not damage or shove each other. You cannot run over pedestrians; they are pushed aside.
+- An NPC car blocked for 6 seconds by other NPC cars drives through them, to prevent gridlock.
+- NPC cars wait indefinitely behind you or a car you left in their lane.
+- You cannot enter buildings or swim.
+
+## Extending it
+
+Fork the repository, make a branch, and open a pull request. Run `npm test` and `npm run build` first.
+
+| To add | Start in |
+|---|---|
+| New buildings, parks or props | `src/world/layout.js` (where), `src/world/city.js` (how it looks) |
+| A new character move | `src/player/movement.js`, then a test in `tests/player.test.js` |
+| A new vehicle | `src/cars/carPhysics.js` and `src/cars/carModel.js` |
+| Missions | a new `src/missions` folder, updated from `src/game.js` |
+
+Ideas to build next: a bounty mission, sound, better models, rooftop climbing, parachute and flight.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
