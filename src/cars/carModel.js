@@ -65,6 +65,35 @@ export function createCarModel(scene, colorIndex) {
   dark.castShadow = true;
   root.add(body, dark, new THREE.Mesh(lightGeometry, mat.carLights), new THREE.Mesh(wheelRims, rimMaterial));
   scene.add(root);
+  // The starter car alone uses the generated, optimized GLB. Every traffic
+  // car keeps inexpensive shared geometry and the exact same physics.
+  if (colorIndex === 0) {
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) =>
+      new GLTFLoader().loadAsync(assetUrl('hero-coupe.glb'))
+    ).then(({ scene: model }) => {
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      if (size.x > size.z) model.rotation.y = Math.PI / 2;
+      bounds.setFromObject(model);
+      bounds.getSize(size);
+      const scale = 4.4 / size.z;
+      model.scale.setScalar(scale);
+      bounds.setFromObject(model);
+      const center = bounds.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -bounds.min.y, -center.z);
+      model.traverse(object => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        if (object.material.isMeshStandardMaterial) {
+          object.material.metalness = 0.55;
+          object.material.roughness = 0.75;
+        }
+      });
+      for (const child of [...root.children]) root.remove(child);
+      root.add(model);
+    }).catch(error => console.warn('Using the shared car model: hero asset did not load.', error));
+  }
   return {
     root,
     place(car) {
