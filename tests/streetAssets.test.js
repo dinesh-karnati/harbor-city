@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+const dir = new URL('../public/assets/harbor/street-life/', import.meta.url);
+const files = readdirSync(dir).filter(file => file.endsWith('.glb'));
+test('new assets are compressed, licensed GLBs within the streaming budget', () => {
+  assert.equal(files.length, 9);
+  let total = 0;
+  for (const file of files) {
+    const buffer = readFileSync(new URL(file, dir));
+    assert.equal(buffer.toString('ascii', 0, 4), 'glTF');
+    assert.ok(buffer.length < 700_000, file);
+    total += buffer.length;
+    const doc = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)));
+    assert.match(doc.asset.copyright, /CC0/);
+    assert.ok(doc.extensionsUsed.includes('EXT_meshopt_compression'));
+    assert.ok(doc.extensionsUsed.includes('KHR_texture_basisu'));
+    if (/hero-walker|hiker|dog-walker|road-worker/.test(file)) {
+      assert.ok(doc.skins.length);
+      assert.ok(doc.animations.some(clip => clip.name === 'walk'));
+      assert.ok(doc.animations.some(clip => clip.name === 'idle'));
+    }
+  }
+  assert.ok(total < 2_600_000);
+});

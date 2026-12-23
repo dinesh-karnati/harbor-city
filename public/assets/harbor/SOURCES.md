@@ -57,3 +57,44 @@ The character concept is a generated image, but the player mesh is intentionally
 | Precision wheels, brakes, tread, plate, and material finishes | Original Three.js geometry / CanvasTexture in `src/cars/precisionCar.js` | None | Procedural 10-spoke alloys, tread, disc and caliper, copper clearcoat, original HC 104 plate, body-conforming rear LED strip/diffuser and twin exhaust trim | MIT repository code |
 
 Source [GLB at pinned revision](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/GLB/CarConcept.glb) (SHA-256 `659c592e20aba7afa920db7d14ad767874741384c215ee1df23a5e1c5e1c411c`). Source size 10,267,996 bytes / 213,347 triangles; web derivative 829,312 bytes / 27,528 body triangles / 16 material primitives and zero embedded images. Derivative SHA-256 `fbbd52731c35d23e22cdbffc7751a8ccf8709f4632285ed319bff7d983ca61d9`. Reproduction script: `tools/prepare_concept_car.py`. The original Higgsfield `hero-coupe.glb` is retained for provenance and comparison, but is no longer loaded by the game. The new car geometry is an adapted licensed asset, not an AI-generated asset or a proprietary branded vehicle.
+
+## Street-life upgrade: textured people, vehicles, and foliage
+
+These assets are sourced from tevy's public CC0 model catalog (pinned v1, verified
+against its SHA-256 catalog). They are **not** Higgsfield outputs; job ID and
+generation prompt are not applicable. All are reproducible links to the exact
+published low-detail asset, not copied from a commercial game. Their Basis/KTX2
+textures and Meshopt meshes are already compressed for browser delivery.
+
+| File (under `street-life/`) | Source/model, pinned file | Tool / modification | Higgsfield job ID / prompt | License |
+|---|---|---|---|---|
+| hero-walker.glb | [Casual Walker LOD1](https://tevy.dev/models/casual-walker/v1/lod1.glb) | tevy; runtime violet streetwear tint, idle/walk crossfade | None; existing public model, not generated | CC0 1.0 |
+| hiker.glb | [Hiker LOD2](https://tevy.dev/models/hiker/v1/lod2.glb) | tevy; runtime sampled animation pose batches | None; existing public model | CC0 1.0 |
+| dog-walker.glb | [Dog Walker LOD2](https://tevy.dev/models/dog-walker/v1/lod2.glb) | tevy; runtime sampled animation pose batches | None; existing public model | CC0 1.0 |
+| road-worker.glb | [Road Worker LOD2](https://tevy.dev/models/road-worker/v1/lod2.glb) | tevy; runtime sampled animation pose batches | None; existing public model | CC0 1.0 |
+| family-sedan.glb | [Family Sedan LOD2](https://tevy.dev/models/family-sedan/v1/lod2.glb) | tevy; normalized footprint, runtime paint variation | None; existing public model | CC0 1.0 |
+| hatchback.glb | [Hatchback LOD2](https://tevy.dev/models/hatchback/v1/lod2.glb) | tevy; normalized footprint, runtime paint variation | None; existing public model | CC0 1.0 |
+| suv.glb | [SUV LOD2](https://tevy.dev/models/suv/v1/lod2.glb) | tevy; normalized footprint, runtime paint variation | None; existing public model | CC0 1.0 |
+| classic-coupe.glb | [Classic Coupe LOD2](https://tevy.dev/models/classic-coupe/v1/lod2.glb) | tevy; normalized footprint, runtime paint variation | None; existing public model | CC0 1.0 |
+| plane-tree.glb | [Plane Tree LOD2](https://tevy.dev/models/plane-tree/v1/lod2.glb) | tevy; instanced detailed near-field foliage | None; existing public model | CC0 1.0 |
+| Storefront awnings, original shop-name atlas, rooftop details, gutters, access covers and drain grates | `src/world/urbanDetail.js` | Original Three.js / CanvasTexture | None; procedural, not generated | MIT repository code |
+
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) ·
+[tevy model catalog](https://tevy.dev/models.json). Decoder files in
+`public/vendor/basis/` are distributed with Three.js (see bundled MIT notice;
+Basis Universal by Binomial LLC / Google under Apache-2.0 terms). The earlier
+Higgsfield character concept and procedural player are retained for historical
+provenance and emergency loading fallback; the visible player now uses a
+skinned CC0 humanoid. The hero coupe still uses the credited Khronos derivative.
+
+Pinned binary checksums (SHA-256):
+
+- `classic-coupe.glb`: `db3937ce5b6c046313634fd47d12d6efa7f525dcd7bbea05b9c4593a88ce589d` (109,220 bytes)
+- `dog-walker.glb`: `c150adc9c8d1add29795c8f27d5df67e188cf36e90f7c2631e40d850bf0fd82b` (244,032 bytes)
+- `family-sedan.glb`: `5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38` (122,748 bytes)
+- `hatchback.glb`: `a313acc6600f7b0085875695ee477c39bbf8fa78c9c2d5127759a5ffc3252600` (77,432 bytes)
+- `hero-walker.glb`: `ed578eebe688843f684391719158a08bf454665fd63f16df6b4745a57cffda9f` (671,280 bytes)
+- `hiker.glb`: `faafc8e6a6bb577cf2f945334ce9b8e863d31eac44841fbf046f5ae7e3f33406` (251,732 bytes)
+- `plane-tree.glb`: `76001c5667fb27e2e3da3d9b512ab33a2108dd67bb98231ec69f55f069158da2` (563,224 bytes)
+- `road-worker.glb`: `6da3901a1d681887465874c153d32b5c01b0107bf9b5fb88ea61977c87e5d3ab` (253,596 bytes)
+- `suv.glb`: `58e1dd78021bd9d10c21980ae447b686d8a79cf9b01a0735bac79a8354b395e4` (73,424 bytes)
