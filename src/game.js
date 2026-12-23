@@ -9,6 +9,7 @@ import { createPlayerModel } from './player/player.js';
 import { createFollowCamera } from './player/followCamera.js';
 import { createGarage } from './cars/garage.js';
 import { createCarModel } from './cars/carModel.js';
+import { createTrafficLooks } from './cars/trafficLooks.js';
 import { stepCar, carCircles } from './cars/carPhysics.js';
 import { createDriver, stepDriver, exits } from './cars/traffic.js';
 import { createPedestrians } from './npc/pedestrians.js';
@@ -52,6 +53,7 @@ export function createGame(scene, camera, input, hud) {
     car.npc = true;
   }
 
+  const trafficLooks = createTrafficLooks(scene, garage.cars);
   let driving = null;
 
   function toggleCar() {
@@ -107,6 +109,7 @@ export function createGame(scene, camera, input, hud) {
       model.animate(walker, dt);
       follow.update(walker, 1.6, 6, dt);
     }
+    trafficLooks.update();
     sky.update(dt, camera, driving ?? walker);
     hud.update({
       driving: Boolean(driving),

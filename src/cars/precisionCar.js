@@ -8,7 +8,7 @@ const physical = (color, metalness, roughness, clearcoat = 0) => new THREE.MeshP
   color, metalness, roughness, clearcoat, clearcoatRoughness: 0.14, envMapIntensity: 0.85,
 });
 const finish = {
-  HarborPaint: physical(0xa83c1c, 0.62, 0.24, 1.0),
+  HarborPaint: physical(0xa83c1c, 0.48, 0.35, 0.72),
   HarborDarkPaint: physical(0x242a30, 0.45, 0.30, 0.4),
   HarborTrim: new THREE.MeshStandardMaterial({ color: 0x282d31, roughness: 0.76 }),
   HarborGlass: new THREE.MeshPhysicalMaterial({
@@ -23,7 +23,7 @@ const finish = {
   HarborSignal: new THREE.MeshStandardMaterial({ color: 0x9a4910, emissive: 0xff8d0c, emissiveIntensity: 0.10, roughness: 0.3 }),
   HarborDashboard: new THREE.MeshStandardMaterial({ color: 0x153b48, emissive: 0x1d6c85, emissiveIntensity: 0.30, roughness: 0.4 }),
 };
-finish.HarborPaint.envMapIntensity = 1.25;
+finish.HarborPaint.envMapIntensity = 0.90;
 const tireMaterial = new THREE.MeshStandardMaterial({ color: 0x202126, roughness: 0.94 });
 const treadMaterial = new THREE.MeshStandardMaterial({ color: 0x101116, roughness: 0.94 });
 const alloyMaterial = physical(0x9ca2ab, 0.82, 0.25, 0.2);
