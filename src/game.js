@@ -89,7 +89,7 @@ export function createGame(scene, camera, input, hud) {
     const circles = garage.circles(driving);
     if (driving) {
       stepCar(driving, { throttle: input.forward, steer: input.side, brake: input.space }, dt, collision, circles);
-      driving.model.place(driving);
+      driving.model.place(driving, { dt, steer: input.side, brake: input.space });
       crowd.update(dt, null, [...circles, ...carCircles(driving)]);
       follow.followHeading(driving.yaw, driving.speed, dt);
       follow.update(driving, 1.8, 9, dt);

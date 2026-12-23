@@ -65,45 +65,31 @@ export function createCarModel(scene, colorIndex) {
   dark.castShadow = true;
   root.add(body, dark, new THREE.Mesh(lightGeometry, mat.carLights), new THREE.Mesh(wheelRims, rimMaterial));
   scene.add(root);
-  // The starter car alone uses the generated, optimized GLB. Every traffic
+  // The starter car alone uses the optimized precision GLB. Every traffic
   // car keeps inexpensive shared geometry and the exact same physics.
+  let precision = null;
+  let lastInput = {};
   if (colorIndex === 0) {
     const finished = trackVisualAsset();
-    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) =>
-      new GLTFLoader().loadAsync(assetUrl('hero-coupe.glb'))
-    ).then(({ scene: model }) => {
-      const bounds = new THREE.Box3().setFromObject(model);
-      const size = bounds.getSize(new THREE.Vector3());
-      if (size.x > size.z) model.rotation.y = Math.PI / 2;
-      // The generated front originally pointed -Z (towards the follow camera).
-      // Game yaw zero faces +Z; rotate the model, never the physics heading.
-      model.rotation.y += Math.PI;
-      bounds.setFromObject(model);
-      bounds.getSize(size);
-      const scale = 4.4 / size.z;
-      model.scale.setScalar(scale);
-      bounds.setFromObject(model);
-      const center = bounds.getCenter(new THREE.Vector3());
-      model.position.set(-center.x, -bounds.min.y, -center.z);
-      model.traverse(object => {
-        if (!object.isMesh) return;
-        object.castShadow = true;
-        object.receiveShadow = true;
-        if (object.material.isMeshStandardMaterial) {
-          object.material.metalness = 0.38;
-          object.material.roughness = 0.65;
-          object.material.envMapIntensity = 0.65;
-        }
-      });
+    Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('./precisionCar.js'),
+    ]).then(async ([{ GLTFLoader }, { createPrecisionCar }]) => {
+      const { scene: model } = await new GLTFLoader().loadAsync(assetUrl('precision-coupe.glb'));
+      precision = createPrecisionCar(model);
       for (const child of [...root.children]) root.remove(child);
-      root.add(model);
-    }).catch(error => console.warn('Using the shared car model: hero asset did not load.', error)).finally(finished);
+      root.add(precision.group);
+      precision.update({ speed: 0 }, lastInput);
+      root.userData.precisionVehicleLoaded = true;
+    }).catch(error => console.warn('Using the shared car model: precision asset did not load.', error)).finally(finished);
   }
   return {
     root,
-    place(car) {
+    place(car, input = {}) {
+      lastInput = input;
       root.position.set(car.x, 0, car.z);
       root.rotation.y = car.yaw;
+      precision?.update(car, input);
     },
   };
 }
