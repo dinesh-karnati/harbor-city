@@ -4,9 +4,11 @@ import { createInput } from './core/input.js';
 import { createHud } from './ui/hud.js';
 import { createGame } from './game.js';
 import { createVisuals } from './core/visuals.js';
+import { initStreetAssets } from './core/streetAssets.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 document.body.appendChild(renderer.domElement);
+initStreetAssets(renderer);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.3, 1200);
@@ -29,6 +31,7 @@ renderer.setAnimationLoop((now) => {
   if (!hud.paused) game.update(dt);
   hud.setFps(visuals.render(now, !hud.paused));
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
+  renderer.domElement.dataset.humanRig = game.playerModel.root.userData.humanRigLoaded ? "rigged" : "fallback";
   input.endFrame();
 });
 

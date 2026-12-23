@@ -124,5 +124,5 @@ export function createGame(scene, camera, input, hud) {
     sky.update(0, camera, walker);
   }
 
-  return { update, prime, walker, garage, follow, crowd, driving: () => driving };
+  return { update, prime, walker, garage, follow, crowd, playerModel: model, driving: () => driving };
 }

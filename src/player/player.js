@@ -1,82 +1,71 @@
-// Original low-poly character, based on the Higgsfield concept sheet.
-// The existing root and arm/leg animation remain unchanged.
 import * as THREE from 'three';
-import { geo, mat } from '../core/materials.js';
+import { loadStreetAsset } from '../core/streetAssets.js';
+import { createPlayerFallback } from './playerFallback.js';
+import { animationRate } from './animationRate.js';
 
-function detail(geometry, material, sx, sy, sz, x, y, z) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.scale.set(sx, sy, sz);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  return mesh;
-}
-const box = (m, sx, sy, sz, x, y, z) => detail(geo.box, m, sx, sy, sz, x, y, z);
-const round = (m, sx, sy, sz, x, y, z) => detail(geo.sphere, m, sx, sy, sz, x, y, z);
-const capsule = (m, sx, sy, sz, x, y, z) => detail(geo.capsule, m, sx, sy / 1.5, sz, x, y, z);
-
-function leg(x) {
-  const pivot = new THREE.Group();
-  pivot.position.set(x, 0.88, 0);
-  pivot.add(
-    capsule(mat.jeans, 0.21, 0.51, 0.24, 0, -0.23, 0),
-    capsule(mat.jeans, 0.17, 0.38, 0.19, 0, -0.62, 0),
-    box(mat.jeans, 0.05, 0.22, 0.17, Math.sign(x) * 0.11, -0.28, 0),
-    round(mat.shoes, 0.22, 0.15, 0.39, 0, -0.80, 0.065),
-    box(mat.white, 0.20, 0.04, 0.31, 0, -0.865, 0.065),
-  );
-  return pivot;
-}
-function arm(x) {
-  const pivot = new THREE.Group();
-  pivot.position.set(x, 1.48, 0);
-  pivot.rotation.z = -Math.sign(x) * 0.08;
-  pivot.add(
-    capsule(mat.jacket, 0.19, 0.37, 0.21, 0, -0.17, 0),
-    capsule(mat.jacket, 0.15, 0.33, 0.17, 0, -0.43, 0),
-    box(mat.jeans, 0.15, 0.08, 0.16, 0, -0.57, 0),
-    round(mat.skin, 0.13, 0.18, 0.12, 0, -0.67, 0.015),
-  );
-  return pivot;
-}
-
+// Preserve the original gameplay root. The humanoid has real fingers, clothing,
+// eyes, a skinning skeleton and in-place animation rather than rectangular limbs.
 export function createPlayerModel(scene) {
-  const root = new THREE.Group();
-  const legs = [leg(-0.135), leg(0.135)];
-  const arms = [arm(-0.30), arm(0.30)];
-  const strap = box(mat.wood, 0.065, 0.54, 0.035, 0, 1.18, -0.17);
-  strap.rotation.z = -0.60;
-  const frontZip = box(mat.jacketTrim, 0.035, 0.47, 0.025, 0, 1.20, 0.167);
-  root.add(
-    ...legs, ...arms,
-    round(mat.jacket, 0.57, 0.68, 0.36, 0, 1.19, 0),
-    box(mat.jacket, 0.45, 0.16, 0.30, 0, 0.94, 0),
-    round(mat.jacketTrim, 0.26, 0.14, 0.24, 0, 1.53, 0),
-    round(mat.skin, 0.16, 0.19, 0.16, 0, 1.59, 0),
-    round(mat.skin, 0.29, 0.34, 0.29, 0, 1.74, 0),
-    round(mat.hair, 0.31, 0.20, 0.32, 0, 1.86, -0.015),
-    round(mat.skin, 0.06, 0.10, 0.06, 0.145, 1.74, 0),
-    round(mat.skin, 0.06, 0.10, 0.06, -0.145, 1.74, 0),
-    round(mat.hair, 0.036, 0.028, 0.027, 0.058, 1.76, 0.139),
-    round(mat.hair, 0.036, 0.028, 0.027, -0.058, 1.76, 0.139),
-    frontZip, strap,
-    box(mat.wood, 0.25, 0.20, 0.11, -0.14, 1.02, -0.21),
-    box(mat.carDark, 0.04, 0.12, 0.025, -0.14, 1.02, -0.27),
-  );
-  scene.add(root);
+  const fallback = createPlayerFallback(scene);
+  const root = fallback.root;
+  let mixer, idle, walk, active;
+  loadStreetAsset('hero-walker').then(({ scene: character, animations }) => {
+    character.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(character);
+    const height = bounds.max.y - bounds.min.y;
+    character.scale.setScalar(1.83 / height);
+    character.position.y = -bounds.min.y * 1.83 / height;
+    character.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = false;
+      // Original midnight-violet / stone streetwear colorway. Use the bind-pose
+      // model position to distinguish the fabric while preserving face/hands.
+      const m = o.material.clone();
+      m.roughness = 0.86;
+      m.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vClothPoint;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvClothPoint = position;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vClothPoint;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 c = diffuseColor.rgb;
+            float chroma = max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+            // Neutral hoodie fabric gets a deep plum tint; preserve shoes,
+            // hair, denim, skin and the fine wrinkles in the base texture.
+            if (chroma < 0.13 && c.r > 0.09 && c.r < 0.72 &&
+                abs(vClothPoint.y) > 0.18) {
+              diffuseColor.rgb = mix(c, c * vec3(0.60,0.54,0.82),0.82);
+            }
+          `);
+      };
+      m.customProgramCacheKey = () => 'harbor-streetwear-v1';
+      o.material = m;
+    });
+    mixer = new THREE.AnimationMixer(character);
+    idle = mixer.clipAction(THREE.AnimationClip.findByName(animations, 'idle'));
+    walk = mixer.clipAction(THREE.AnimationClip.findByName(animations, 'walk'));
+    active = idle.play();
+    mixer.update(0);
+    root.clear();
+    root.add(character);
+    root.userData.humanRigLoaded = true;
+  }).catch(error => console.warn('Rigged player unavailable; retaining the original model.', error));
 
-  let phase = 0;
   return {
     root,
     animate(walker, dt) {
+      if (!mixer) return fallback.animate(walker, dt);
       root.position.set(walker.x, walker.y, walker.z);
       root.rotation.y = walker.yaw;
-      phase += walker.speed * dt * 1.6;
-      let swing = Math.sin(phase) * Math.min(1, walker.speed / 6) * 0.9;
-      if (!walker.grounded) swing = 0.6;
-      legs[0].rotation.x = swing;
-      legs[1].rotation.x = -swing;
-      arms[0].rotation.x = -swing;
-      arms[1].rotation.x = swing;
+      const next = walker.grounded && walker.speed > 0.15 ? walk : idle;
+      if (next !== active) {
+        active.fadeOut(0.16);
+        active = next.reset().fadeIn(0.16).play();
+      }
+      walk.setEffectiveTimeScale(animationRate(walker.speed));
+      mixer.update(dt);
     },
   };
 }
