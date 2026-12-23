@@ -8,12 +8,13 @@ const physical = (color, metalness, roughness, clearcoat = 0) => new THREE.MeshP
   color, metalness, roughness, clearcoat, clearcoatRoughness: 0.14, envMapIntensity: 0.85,
 });
 const finish = {
-  HarborPaint: physical(0xbf4a20, 0.62, 0.29, 0.90),
+  HarborPaint: physical(0xa83c1c, 0.62, 0.24, 1.0),
   HarborDarkPaint: physical(0x242a30, 0.45, 0.30, 0.4),
   HarborTrim: new THREE.MeshStandardMaterial({ color: 0x282d31, roughness: 0.76 }),
   HarborGlass: new THREE.MeshPhysicalMaterial({
     color: 0x354957, metalness: 0.20, roughness: 0.16, clearcoat: 0.9,
-    clearcoatRoughness: 0.15, opacity: 0.59, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    clearcoatRoughness: 0.15, opacity: 0.84, transparent: true, depthWrite: true, side: THREE.FrontSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }),
   HarborMetal: physical(0x9aa5ac, 0.78, 0.30),
   HarborLeather: new THREE.MeshStandardMaterial({ color: 0x794021, roughness: 0.78 }),
@@ -22,6 +23,7 @@ const finish = {
   HarborSignal: new THREE.MeshStandardMaterial({ color: 0x9a4910, emissive: 0xff8d0c, emissiveIntensity: 0.10, roughness: 0.3 }),
   HarborDashboard: new THREE.MeshStandardMaterial({ color: 0x153b48, emissive: 0x1d6c85, emissiveIntensity: 0.30, roughness: 0.4 }),
 };
+finish.HarborPaint.envMapIntensity = 1.25;
 const tireMaterial = new THREE.MeshStandardMaterial({ color: 0x202126, roughness: 0.94 });
 const treadMaterial = new THREE.MeshStandardMaterial({ color: 0x101116, roughness: 0.94 });
 const alloyMaterial = physical(0x9ca2ab, 0.82, 0.25, 0.2);
@@ -93,6 +95,54 @@ function makePlate() {
   return plate;
 }
 
+
+// Sample the real bodywork rather than placing flat lights in midair. The
+// ribbon follows the curved rear surface and has a tiny decal-like clearance.
+function surfaceRibbon(model, from, to, low, high, offset, material) {
+  const ray = new THREE.Raycaster();
+  const positions = [], indices = [];
+  for (let i = 0; i <= 16; i++) {
+    const x = from + (to - from) * i / 16;
+    for (const y of [low, high]) {
+      ray.set(new THREE.Vector3(x, y, -5), new THREE.Vector3(0, 0, 1));
+      const hit = ray.intersectObject(model, true)[0];
+      if (!hit) return null;
+      positions.push(x, y, hit.point.z - offset);
+    }
+    if (i) { const a = (i - 1) * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  return new THREE.Mesh(geo, material);
+}
+
+function makeRearDetails(model, brakeLamp) {
+  const details = new THREE.Group();
+  const housing = new THREE.MeshStandardMaterial({ color: 0x22262c, metalness: .35, roughness: .42 });
+  const surround = physical(0x596068, .70, .30);
+  const interior = new THREE.MeshStandardMaterial({ color: 0x141719, roughness: .84 });
+  // Custom inlaid rear lighting and dark diffuser surround, matching the
+  // body profile. The original upper light elements remain intact.
+  for (const [lo, hi, y0, y1, gap, material] of [
+    [-.79, .79, .624, .692, .007, housing],
+    [-.75, -.075, .648, .672, .016, brakeLamp],
+    [.075, .75, .648, .672, .016, brakeLamp],
+    [-.73, .73, .34, .405, .007, housing],
+  ]) {
+    const ribbon = surfaceRibbon(model, lo, hi, y0, y1, gap, material);
+    if (ribbon) details.add(ribbon);
+  }
+  for (const x of [-.64, .64]) {
+    const housing = new THREE.Mesh(new THREE.TorusGeometry(.046, .011, 8, 28), surround);
+    const port = new THREE.Mesh(new THREE.CircleGeometry(.037, 28), interior);
+    housing.rotation.y = Math.PI; port.rotation.y = Math.PI;
+    housing.position.set(x, .249, -2.135); port.position.set(x, .249, -2.137);
+    details.add(housing, port);
+  }
+  return details;
+}
+
 export function createPrecisionCar(model) {
   const group = new THREE.Group();
   group.name = 'Harbor GT';
@@ -103,9 +153,13 @@ export function createPrecisionCar(model) {
       : finish[material.name] || finish.HarborTrim;
     object.material = Array.isArray(object.material) ? object.material.map(resolve) : resolve(object.material);
     object.castShadow = object.material !== finish.HarborGlass;
-    object.receiveShadow = true;
+    // This small reflective hero mesh was suffering acne from the city's
+    // broad 1024px shadow map. Keep casting shadows but avoid self-shadow
+    // artifacts on the visible body; the tyres still receive world shadows.
+    object.receiveShadow = false;
   });
-  group.add(model, makePlate());
+  model.updateMatrixWorld(true);
+  group.add(model, makePlate(), makeRearDetails(model, brakeLamp));
   const wheels = AXLES.map(buildWheel);
   for (const wheel of wheels) group.add(wheel.steering);
   const state = createVehicleVisualState();
