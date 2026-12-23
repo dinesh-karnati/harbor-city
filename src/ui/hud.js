@@ -7,6 +7,7 @@ const CONTROLS = [
   ['Space', 'Jump / brake'],
   ['Mouse', 'Look (or click and drag)'],
   ['E', 'Get in or out of a car'],
+  ['M', 'Mute sound'],
   ['Esc', 'Pause'],
 ];
 
