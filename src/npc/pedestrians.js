@@ -18,6 +18,7 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
     phase: random() * 6,
     push: { x: 0, z: 0 },
     x: 0, z: 0, r: 0.35,
+    health: 60, down: 0, flee: 0,
   }));
 
   const make = (material, total) => {
@@ -53,12 +54,19 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
     people,
     update(dt, player, carCircles) {
       people.forEach((p, n) => {
+        if (p.down > 0) {
+          p.down -= dt;
+          if (p.down > 0) return;
+          Object.assign(p, { health: 60, r: 0.35, flee: 0, s: random() * LOOP });
+        }
+        p.flee = Math.max(0, p.flee - dt);
+        const hurry = p.flee ? 2.8 : 1;
         let spot = walkPoint(p.block, p.s);
         const ahead = walkPoint(p.block, p.s + p.dir * 0.9);
-        const waiting = player && Math.hypot(ahead.x - player.x, ahead.z - player.z) < 0.9;
+        const waiting = !p.flee && player && Math.hypot(ahead.x - player.x, ahead.z - player.z) < 0.9;
         if (!waiting) {
-          p.s += p.dir * p.speed * dt;
-          p.phase += p.speed * dt * 4;
+          p.s += p.dir * p.speed * hurry * dt;
+          p.phase += p.speed * hurry * dt * 4;
           spot = walkPoint(p.block, p.s);
         }
 

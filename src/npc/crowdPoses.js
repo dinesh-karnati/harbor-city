@@ -60,10 +60,10 @@ export async function createCrowdPoses(scene, people) {
     update() {
       for (const mesh of batches.flat()) mesh.count = 0;
       people.forEach((p, n) => {
-        const mesh = batches[n % CROWD_TYPES.length][poseIndex(p.phase, p.waiting)];
+        const mesh = batches[n % CROWD_TYPES.length][poseIndex(p.phase, p.waiting || p.down > 0)];
         const size = 0.91 + ((n * 37) % 19) / 100;
-        dummy.position.set(p.x, CURB_HEIGHT, p.z);
-        dummy.rotation.set(0, p.yaw, 0);
+        dummy.position.set(p.x, CURB_HEIGHT + (p.down > 0 ? 0.18 : 0), p.z);
+        dummy.rotation.set(p.down > 0 ? -Math.PI / 2 : 0, p.yaw, 0, 'YXZ');
         dummy.scale.setScalar(size);
         dummy.updateMatrix();
         mesh.setMatrixAt(mesh.count++, dummy.matrix);
