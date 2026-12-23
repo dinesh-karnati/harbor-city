@@ -21,6 +21,8 @@ export function createPlayerModel(scene) {
       o.receiveShadow = false;
       // Keep the model's own colours, only warmer and richer so the skin does
       // not wash out under the pale sunset light.
+      const m = o.material.clone();
+      m.roughness = 0.86;
       m.onBeforeCompile = shader => {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <map_fragment>', `#include <map_fragment>
