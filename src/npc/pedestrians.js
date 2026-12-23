@@ -4,6 +4,7 @@ import { CURB_HEIGHT } from '../config.js';
 import { geo, mat } from '../core/materials.js';
 import { makeRandom } from '../world/layout.js';
 import { walkPoint, LOOP } from './walkPath.js';
+import { createCrowdPoses } from './crowdPoses.js';
 
 const SHIRTS = [0xe4572e, 0x17bebb, 0xffc914, 0x76b041, 0x8e7dbe, 0xf2f2f2, 0x2e4057];
 
@@ -33,6 +34,12 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
   const color = new THREE.Color();
   people.forEach((_, n) => torsos.setColorAt(n, color.setHex(SHIRTS[n % SHIRTS.length])));
 
+  let poseCrowd;
+  createCrowdPoses(scene, people).then(result => {
+    poseCrowd = result;
+    for (const mesh of [torsos, heads, legs]) mesh.visible = false;
+    poseCrowd.update();
+  }).catch(error => console.warn('Crowd models unavailable; keeping original pedestrians.', error));
   const dummy = new THREE.Object3D();
   const put = (mesh, n, x, y, z, yaw, sx, sy, sz, swing = 0) => {
     dummy.position.set(x, y, z);
@@ -77,6 +84,9 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
         p.z = z;
 
         const yaw = spot.yaw + (p.dir < 0 ? Math.PI : 0);
+        p.yaw = yaw;
+        p.waiting = waiting;
+        if (poseCrowd) return;
         const swing = waiting ? 0 : Math.sin(p.phase) * 0.5;
         const y = CURB_HEIGHT;
         put(torsos, n, x, y + 1.15, z, yaw, 0.5, 0.65, 0.3);
@@ -95,6 +105,7 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
           );
         }
       });
+      if (poseCrowd) { poseCrowd.update(); return; }
       torsos.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
       legs.instanceMatrix.needsUpdate = true;
