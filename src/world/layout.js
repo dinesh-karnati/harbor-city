@@ -5,6 +5,7 @@ import {
 } from '../config.js';
 
 import { addStreetPropColliders } from './streetProps.js';
+import { EMPIRE, addEmpireColliders } from './nyc.js';
 
 export function makeRandom(seed) {
   let s = seed >>> 0;
@@ -34,7 +35,7 @@ export function createLayout(seed = 7) {
       blocks.push(block);
 
       // Street trees and lamps along all four sidewalks.
-      for (const t of [8, 24, 40]) {
+      for (const t of [8, 40]) {
         trees.push(
           { x: minX + t, z: minZ + 1.1, s: 0.8 }, { x: minX + t, z: block.maxZ - 1.1, s: 0.8 },
           { x: minX + 1.1, z: minZ + t, s: 0.8 }, { x: block.maxX - 1.1, z: minZ + t, s: 0.8 },
@@ -54,6 +55,8 @@ export function createLayout(seed = 7) {
         continue;
       }
 
+      if (i === EMPIRE.i && j === EMPIRE.j) continue; // the Empire State Building
+
       // Four parcels per block, one building each.
       for (let a = 0; a < 2; a++) {
         for (let b = 0; b < 2; b++) {
@@ -68,6 +71,11 @@ export function createLayout(seed = 7) {
         }
       }
     }
+  }
+
+  // Tall towers on the four corners of Times Square, at the central crossing.
+  for (const b of buildings) {
+    if (Math.abs(b.x) < 25 && Math.abs(b.z) < 25) b.h = 48 + (b.x > 0 ? 8 : 0) + (b.z > 0 ? 4 : 0);
   }
 
   // Parked cars hug the curb, clear of the driving lanes.
@@ -95,6 +103,7 @@ export function addStaticColliders(world, layout) {
   for (const t of layout.trees) world.addCircle(t.x, t.z, 0.3 * t.s);
   for (const l of layout.lamps) world.addCircle(l.x, l.z, 0.18);
   addStreetPropColliders(world, layout.blocks);
+  addEmpireColliders(world);
   const W = WORLD_LIMIT;
   world.addBox(-W - 4, -W - 4, -W, SHORE_LIMIT, 1.2);
   world.addBox(W, -W - 4, W + 4, SHORE_LIMIT, 1.2);
