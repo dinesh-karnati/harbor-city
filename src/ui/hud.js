@@ -6,7 +6,10 @@ const CONTROLS = [
   ['Shift', 'Sprint'],
   ['Space', 'Jump / brake'],
   ['Mouse', 'Look (or click and drag)'],
-  ['E', 'Get in or out of a car'],
+  ['E', 'Cars and lifts'],
+  ['Q', 'Draw or switch weapon'],
+  ['Click / F', 'Fire'],
+  ['R', 'Reload'],
   ['M', 'Mute sound'],
   ['Esc', 'Pause'],
 ];
@@ -53,9 +56,9 @@ export function createHud({ onPlay }) {
       noticeUntil = performance.now() + 1500;
     },
     setFps(measured) { if (measured !== null) fps.textContent = `${Math.round(measured)} FPS`; },
-    update({ driving, speed, canEnter }) {
+    update({ driving, speed, canEnter, lift }) {
       const now = performance.now();
-      const text = now < noticeUntil ? notice : driving ? 'E: get out' : canEnter ? 'E: drive' : '';
+      const text = now < noticeUntil ? notice : lift ? lift : driving ? 'E: get out' : canEnter ? 'E: drive' : '';
       if (prompt.textContent !== text) prompt.textContent = text;
       prompt.hidden = !text;
       status.textContent = driving ? `${Math.round(Math.abs(speed) * 3.6)} km/h` : 'On foot';
