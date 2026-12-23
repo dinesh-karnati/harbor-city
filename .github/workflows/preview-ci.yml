@@ -2,7 +2,7 @@ name: Cinematic Sunset Preview CI
 
 on:
   push:
-    branches: [upgrade/cinematic-sunset]
+    branches: [upgrade/cinematic-sunset, upgrade/precision-vehicle]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-preview:
-    if: github.ref == 'refs/heads/upgrade/cinematic-sunset'
+    if: github.ref == 'refs/heads/upgrade/cinematic-sunset' || github.ref == 'refs/heads/upgrade/precision-vehicle'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
