@@ -1,5 +1,5 @@
 // Keyboard and mouse state. Mouse look uses pointer lock, or click-drag if lock is refused.
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'Space', 'ShiftLeft', 'ShiftRight']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyR', 'KeyF', 'Space', 'ShiftLeft', 'ShiftRight']);
 
 export function createInput(canvas) {
   const down = new Set();
@@ -16,8 +16,12 @@ export function createInput(canvas) {
   });
   addEventListener('keyup', (e) => down.delete(e.code));
   addEventListener('blur', () => { down.clear(); dragging = false; });
-  canvas.addEventListener('mousedown', () => { dragging = true; });
-  addEventListener('mouseup', () => { dragging = false; });
+  canvas.addEventListener('mousedown', (e) => {
+    dragging = true;
+    // With the mouse captured, the left button fires.
+    if (e.button === 0 && document.pointerLockElement === canvas) { pressed.add('KeyF'); down.add('KeyF'); }
+  });
+  addEventListener('mouseup', () => { dragging = false; down.delete('KeyF'); });
   addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== canvas && !dragging) return;
     mouseX += e.movementX;
@@ -31,6 +35,7 @@ export function createInput(canvas) {
     get side() { return axis('KeyD', 'KeyA'); },
     get sprint() { return down.has('ShiftLeft') || down.has('ShiftRight'); },
     get space() { return down.has('Space'); },
+    get fire() { return down.has('KeyF'); },
     wasPressed: (code) => pressed.has(code),
     takeMouse() {
       const out = { x: mouseX, y: mouseY };

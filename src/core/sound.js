@@ -114,6 +114,15 @@ export function createSound() {
         if (stride > 1.7) { stride = 0; step(); }
       }
     },
+    shot(kind) {
+      if (!ctx) return;
+      const tone = ctx.createOscillator();
+      tone.type = 'square';
+      const from = { pistol: 620, rifle: 420, drone: 900 }[kind];
+      tone.frequency.setValueAtTime(from, ctx.currentTime);
+      tone.frequency.exponentialRampToValueAtTime(70, ctx.currentTime + 0.12);
+      blip(tone, kind === 'drone' ? 0.06 : 0.14, 0.14);
+    },
     chime(event) {
       if (!ctx || !event) return;
       const notes = { picked: [660, 880], delivered: [660, 880, 1320], failed: [330, 220] }[event];
