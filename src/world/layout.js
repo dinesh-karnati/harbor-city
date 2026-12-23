@@ -4,6 +4,8 @@ import {
   ROAD_EDGE, WORLD_LIMIT, SHORE_LIMIT,
 } from '../config.js';
 
+import { addStreetPropColliders } from './streetProps.js';
+
 export function makeRandom(seed) {
   let s = seed >>> 0;
   return () => {
@@ -92,6 +94,7 @@ export function addStaticColliders(world, layout) {
   }
   for (const t of layout.trees) world.addCircle(t.x, t.z, 0.3 * t.s);
   for (const l of layout.lamps) world.addCircle(l.x, l.z, 0.18);
+  addStreetPropColliders(world, layout.blocks);
   const W = WORLD_LIMIT;
   world.addBox(-W - 4, -W - 4, -W, SHORE_LIMIT, 1.2);
   world.addBox(W, -W - 4, W + 4, SHORE_LIMIT, 1.2);

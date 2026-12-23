@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   BLOCKS, BLOCK, ROAD, CURB_HEIGHT, roadLine, ROAD_EDGE, WORLD_LIMIT, SHORE_LIMIT,
 } from '../config.js';
+import { createStreetProps, ALL_STREET_NAMES } from './streetProps.js';
 import { facadeRepeatCounts } from './facadeGrid.js';
 import { geo, mat, instances, createFacadeMaterial, facadeCount } from '../core/materials.js';
 
@@ -147,42 +148,50 @@ export function buildCity(scene, layout) {
   ], { cast: true, receive: true }));
 }
 
-// Small visual street fixtures, positioned on the park lawns and at existing
-// lamp/tree bases, not on driving lanes or the pedestrian route.
+// Props share exact positions with collision registration in layout.js.
+// The street signs use a single text atlas and one instanced draw batch.
 function buildStreetProps(scene, layout) {
   const treePits = layout.trees.map(t => ({ x: t.x, z: t.z, y: 0.16, sx: 1.55 * t.s, sy: 0.04, sz: 1.55 * t.s }));
   const seats = [], supports = [], bins = [], lids = [], posts = [], signBoards = [];
-  for (const b of layout.blocks) {
-    if (b.park) {
-      for (const x of [b.minX + 10, b.maxX - 10]) {
-        const z = b.minZ + 7;
-        seats.push({ x, y: 0.68, z, sx: 2.4, sy: 0.14, sz: 0.65 });
-        seats.push({ x, y: 1.05, z: z + 0.28, sx: 2.4, sy: 0.42, sz: 0.10 });
-        for (const off of [-0.8, 0.8]) supports.push({ x: x + off, y: 0.15, z, sx: 0.12, sy: 0.48, sz: 0.52 });
-      }
-    }
-    const x = b.minX + 2.2, z = b.minZ + 2.2;
+  const props = createStreetProps(layout.blocks);
+  for (const {x,z} of props.benches) {
+    seats.push({ x, y: 0.68, z, sx: 2.4, sy: 0.14, sz: 0.65 });
+    seats.push({ x, y: 1.05, z: z + 0.28, sx: 2.4, sy: 0.42, sz: 0.10 });
+    for (const off of [-0.8, 0.8]) supports.push({ x: x + off, y: 0.15, z, sx: 0.12, sy: 0.48, sz: 0.52 });
+  }
+  for (const {x,z} of props.bins) {
+    bins.push({ x, z, y: 0.15, sx: 0.62, sy: 0.88, sz: 0.62 });
+    lids.push({ x, z, y: 1.03, sx: 0.7, sy: 0.09, sz: 0.7 });
+  }
+  for (const {x,z,avenue,street} of props.signs) {
     posts.push({ x, z, sy: 3.2 });
-    signBoards.push({ x, z, y: 3.05, sx: 1.75, sy: 0.36, sz: 0.08, ry: 0 });
-    signBoards.push({ x, z, y: 2.65, sx: 1.60, sy: 0.34, sz: 0.08, ry: Math.PI / 2 });
-    bins.push({ x: b.maxX - 1.1, z: b.minZ + 15.1, y: 0.15, sx: 0.62, sy: 0.88, sz: 0.62 });
-    lids.push({ x: b.maxX - 1.1, z: b.minZ + 15.1, y: 1.03, sx: 0.7, sy: 0.09, sz: 0.7 });
+    signBoards.push({ x, z, y: 3.05, sx: 2.20, sy: 0.36, sz: 0.08, ry: Math.PI / 2, name: avenue });
+    signBoards.push({ x, z, y: 2.65, sx: 2.20, sy: 0.34, sz: 0.08, ry: 0, name: street });
   }
   scene.add(instances(geo.pillar, mat.planter, treePits, { receive: true }));
   scene.add(instances(geo.box, mat.wood, seats, { receive: true }));
   scene.add(instances(geo.pillar, mat.metal, [...supports, ...bins, ...lids], { receive: true }));
   scene.add(instances(geo.pole, mat.metal, posts));
   scene.add(instances(geo.box, mat.sign, signBoards));
-  // One shared street-name map; sign text is original to Harbor City.
+
+  const columns = 4, rows = 4, tileWidth = 256, tileHeight = 48;
   const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 64;
+  canvas.width = columns * tileWidth; canvas.height = rows * tileHeight;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#204944'; ctx.fillRect(0, 0, 256, 64);
-  ctx.strokeStyle = '#dfe4d5'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
-  ctx.font = 'bold 27px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f8f4dc'; ctx.fillText('HARBOR AVE', 128, 33);
+  ALL_STREET_NAMES.forEach((name, i) => {
+    const x = (i % columns) * tileWidth, y = Math.floor(i / columns) * tileHeight;
+    ctx.fillStyle = '#204944'; ctx.fillRect(x, y, tileWidth, tileHeight);
+    ctx.strokeStyle = '#dfe4d5'; ctx.lineWidth = 2; ctx.strokeRect(x + 3, y + 3, tileWidth - 6, tileHeight - 6);
+    ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8f4dc'; ctx.fillText(name.toUpperCase(), x + tileWidth / 2, y + tileHeight / 2, tileWidth - 14);
+  });
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
   const signMaterial = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+  signMaterial.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 streetRect;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = uv * streetRect.zw + streetRect.xy;');
+  };
   const signFaces = signBoards.flatMap(s => {
     const dx = Math.sin(s.ry) * 0.044, dz = Math.cos(s.ry) * 0.044;
     return [
@@ -190,5 +199,14 @@ function buildStreetProps(scene, layout) {
       { ...s, x: s.x - dx, z: s.z - dz, sz: 1, ry: s.ry + Math.PI },
     ];
   });
-  scene.add(instances(new THREE.PlaneGeometry(1, 1), signMaterial, signFaces));
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const rectangles = signFaces.flatMap(s => {
+    const i = ALL_STREET_NAMES.indexOf(s.name);
+    // A one-pixel inset prevents neighboring atlas cells bleeding at edges.
+    return [(i % columns * tileWidth + 1) / canvas.width,
+      1 - ((Math.floor(i / columns) + 1) * tileHeight - 1) / canvas.height,
+      (tileWidth - 2) / canvas.width, (tileHeight - 2) / canvas.height];
+  });
+  geometry.setAttribute('streetRect', new THREE.InstancedBufferAttribute(new Float32Array(rectangles), 4));
+  scene.add(instances(geometry, signMaterial, signFaces));
 }
