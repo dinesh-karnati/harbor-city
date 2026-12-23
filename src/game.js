@@ -14,6 +14,9 @@ import { stepCar, carCircles } from './cars/carPhysics.js';
 import { createDriver, stepDriver, exits } from './cars/traffic.js';
 import { createPedestrians } from './npc/pedestrians.js';
 import { BLOCKS, PITCH, ROAD } from './config.js';
+import { createDelivery, deliveryPoints } from './world/delivery.js';
+import { createMissionView } from './ui/missionView.js';
+import { createSound } from './core/sound.js';
 
 const TRAFFIC = 18;
 
@@ -55,6 +58,20 @@ export function createGame(scene, camera, input, hud) {
 
   const trafficLooks = createTrafficLooks(scene, garage.cars);
   let driving = null;
+  const delivery = createDelivery(deliveryPoints(layout.blocks));
+  const mission = createMissionView(scene);
+  const sound = createSound();
+  const MESSAGES = { picked: 'Parcel collected', delivered: 'Delivered!', failed: 'Too late, try another' };
+
+  function updateMission(dt) {
+    const player = driving ?? walker;
+    const job = delivery.update(dt, player);
+    if (job.event) {
+      hud.flash(MESSAGES[job.event]);
+      sound.chime(job.event);
+    }
+    mission.update(job, player, player.yaw);
+  }
 
   function toggleCar() {
     if (driving) {
@@ -109,6 +126,15 @@ export function createGame(scene, camera, input, hud) {
       model.animate(walker, dt);
       follow.update(walker, 1.6, 6, dt);
     }
+    updateMission(dt);
+    sound.update(dt, {
+      driving: Boolean(driving),
+      speed: driving?.speed ?? 0,
+      braking: input.space,
+      steer: input.side,
+      walkSpeed: walker.speed,
+      grounded: walker.grounded,
+    });
     trafficLooks.update();
     treeDetail.update(driving ?? walker);
     sky.update(dt, camera, driving ?? walker);
@@ -127,7 +153,8 @@ export function createGame(scene, camera, input, hud) {
     follow.update(walker, 1.6, 6, 0);
     lights.update(0);
     sky.update(0, camera, walker);
+    updateMission(0);
   }
 
-  return { update, prime, walker, garage, follow, crowd, playerModel: model, driving: () => driving };
+  return { update, prime, sound, walker, garage, follow, crowd, playerModel: model, driving: () => driving };
 }

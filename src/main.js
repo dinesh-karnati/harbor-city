@@ -28,6 +28,7 @@ const timer = new THREE.Timer();
 renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 1 / 30);
+  game.sound.setPaused(hud.paused);
   if (!hud.paused) game.update(dt);
   hud.setFps(visuals.render(now, !hud.paused));
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
