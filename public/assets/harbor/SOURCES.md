@@ -1,0 +1,50 @@
+# Harbor City visual asset provenance
+
+Generated on 2026-12-22 for this original game. The textures and car mesh below are generated assets, not photographs or models copied from another game.
+
+## Terms and use
+
+Higgsfield-generated exports are governed by the [Higgsfield Terms of Use, sections 4.3–4.4 and 5.5](https://higgsfield.ai/terms-of-use-agreement), consulted 2026-12-22. Higgsfield says it does not claim ownership of input/output or limit commercial use of the output; it retains service/training rights as specified in the terms. Outputs need not be unique or legally copyrightable, and the user must assess third-party rights and make required AI disclosures. No Creative Commons, public-domain, exclusive copyright, or third-party model license is asserted. All Higgsfield assets listed are AI-generated. Original procedural game code is covered by the repository [MIT LICENSE](../../../LICENSE).
+
+## File inventory
+
+The four facade textures were cropped from one generated atlas. The ground textures were cropped from a different generated atlas. The individual files are not separate generation jobs. ImageMagick performed cropping/resizing/WebP compression; the GLB's embedded images were resized with ImageMagick and its original binary geometry repacked without altering the mesh.
+
+| File | Generation tool and model | Higgsfield job ID | Prompt | Usage terms |
+|---|---|---|---|---|
+| sunset-environment.webp | Higgsfield MCP / Nano Banana 3 | 6ac014ac-09e6-4cfd-a2f1-6c5770b94259 | A | Higgsfield terms |
+| facade-brick.webp | Higgsfield MCP / Nano Banana 3 (top-left atlas crop) | f18c542f-2f9d-4b18-ad61-7e8e3dcc7b29 | B | Higgsfield terms |
+| facade-deco.webp | Higgsfield MCP / Nano Banana 3 (top-right atlas crop) | f18c542f-2f9d-4b18-ad61-7e8e3dcc7b29 | B | Higgsfield terms |
+| facade-glass.webp | Higgsfield MCP / Nano Banana 3 (bottom-left atlas crop) | f18c542f-2f9d-4b18-ad61-7e8e3dcc7b29 | B | Higgsfield terms |
+| facade-concrete.webp | Higgsfield MCP / Nano Banana 3 (bottom-right atlas crop) | f18c542f-2f9d-4b18-ad61-7e8e3dcc7b29 | B | Higgsfield terms |
+| asphalt.webp | Higgsfield MCP / Nano Banana 3 (top-left atlas crop) | 347ae06b-b1dd-4321-8bec-4d617566f4af | C | Higgsfield terms |
+| sidewalk.webp | Higgsfield MCP / Nano Banana 3 (top-right atlas crop) | 347ae06b-b1dd-4321-8bec-4d617566f4af | C | Higgsfield terms |
+| grass.webp | Higgsfield MCP / Nano Banana 3 (bottom-left atlas crop) | 347ae06b-b1dd-4321-8bec-4d617566f4af | C | Higgsfield terms |
+| sand.webp | Higgsfield MCP / Nano Banana 3 (bottom-right atlas crop) | 347ae06b-b1dd-4321-8bec-4d617566f4af | C | Higgsfield terms |
+| hero-coupe.glb | Higgsfield MCP / Tripo Text to 3D; 2,888 triangles, compressed embedded PBR textures | 79206a6d-3bd3-4c0e-959b-b109e25fc4a9 | D | Higgsfield terms |
+| ../../../docs/visual-validation/character-reference.webp | Higgsfield MCP / Nano Banana 3; reference only, not a 3D character asset | 8f265271-7aba-4885-8b72-678e70e114de | E | Higgsfield terms |
+
+## Exact submitted prompts
+
+**A — Sky**: Game environment image, wide 360 degree equirectangular sunset panorama, JUST SKY with no ground, no terrain, no city, no ocean, no silhouettes. Warm orange and peach bright golden hour at the horizon centered vertically, muted coral wispy cirrus clouds across upper half blending into dusty lavender then deep smoky blue zenith. Horizon extends perfectly straight across image, seamless left and right edges, texture for a spherical sky dome. Photoreal atmospheric light, cinematic, restrained and natural, no logos/text, no massive obvious baked sun disc.
+
+**B — Facades**: Precisely four distinct square tileable architectural facade game albedo textures arranged in a clean EXACT square 2x2 grid with no gutters, no borders or captions. Each quadrant is a perfectly straight-on orthographic flat front facade, repeated uniform 3-by-3 or 4-by-4 window bays with some amber illuminated windows and others dark blue glass. Top left red brick converted warehouse with black window frames; top right warm beige Art Deco limestone with tall framed windows; bottom left modern steel blue curtainwall glass office; bottom right pale concrete contemporary apartment with subtle balconies. Realistic material texture, no perspective, no roof, no sky, no road, no ground, no shadows cast across tiles, no people. Equal quadrants each fully filled edge to edge, tileable textures.
+
+**C — Ground**: Game surface texture atlas, exact 2x2 equal square quadrants, no margins, no borders, no labels. Orthographic straight top-down realistic seamless materials only: upper-left dark gray fine asphalt with subtle grain and worn surface (NO road markings); upper-right pale gray rectangular concrete paving sidewalk with realistic joints; lower-left short green lawn grass seen directly overhead with mixed green blades; lower-right warm golden fine beach sand. No perspective, no lights or shadows, no objects, realistic material maps, each quadrant filled evenly to every edge, suitable for tiling.
+
+**D — Hero coupe**: Original modern metallic burnt-orange sports coupe, realistic but low-poly game-ready textured automobile with clean aerodynamic profile, dark tinted glass, rear LED lights, black rubber tires and gunmetal rims, realistic full four wheels. Complete exterior only, no interior geometry, no floor plane, no stand, no text, no logos. Compact coupe approx 4.4m long and 1.9m wide. PBR textures, low triangle count, designed for real-time web rendering. Single isolated car, upright on level ground.
+
+**E — Character concept**: Original game character concept sheet, clean stylized semi-realistic low-poly third person male city explorer wearing charcoal bomber jacket with orange collar trim, dark cargo pants, off-white sneakers, short dark hair. Show front, rear, left side full body in neutral standing A-pose on simple neutral gray studio background, consistent proportions and details. No existing game character or logos. Practical game-ready design reference, restrained realistic colors.
+
+## Procedural assets and captures (not exported by Higgsfield)
+
+| Item | Tool / source | Job ID | Prompt / description | Terms |
+|---|---|---|---|---|
+| Main animated character | Three.js geometry in `src/player/player.js`, modeled in code based on the concept, no generated rig or GLB | None for model; E is reference only | Original dark jacket, cargo pants, short hair and sneakers, articulated existing animation | MIT repository code |
+| Traffic vehicle models | Three.js shared beveled geometry in `src/cars/carModel.js` | None | Original low-poly traffic car bodies, cabin, wheels, lights | MIT repository code |
+| Buildings, roofs, foliage, street lamps, sign posts, benches, bins, road paint, water, sun and light pools | Three.js procedural geometry/shaders and data texture in `src/world/city.js`, `src/world/sky.js` and `src/core/materials.js` | None | Original procedural models; facade/ground/sky images separately sourced above | MIT repository code |
+| Street-name atlas | CanvasTexture generated from original names in `src/world/streetProps.js` and `src/world/city.js` | None | Fourteen original avenue/street names | MIT repository code |
+| `../../../docs/visual-validation/before.jpg` and after screenshots | Cloud Chrome screenshots of the actual rendered game | None | Same original spawn camera view; rendered game, not a generated concept | Game code and depicted asset terms above |
+
+The character concept is a generated image, but the player mesh is intentionally built and animated in code. No independent Higgsfield character rig is claimed. The sky photo-like image has diffuse sunset haze; the sun disk and seam blending are procedural.
+
