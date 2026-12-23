@@ -18,7 +18,7 @@ export function createFpsSampler({ warmupMs = 3000, sampleMs = 1800 } = {}) {
   };
 }
 
-export function createQualityPolicy({ tiers = 5, initial = 0, slowThreshold = 50, fastThreshold = 58, slowReadings = 3, fastReadings = 4 } = {}) {
+export function createQualityPolicy({ tiers = 5, initial = 0, slowThreshold = 51, fastThreshold = 58, slowReadings = 3, fastReadings = 4 } = {}) {
   let tier = initial, slow = 0, fast = 0;
   function resetStreak() { slow = 0; fast = 0; }
   return {

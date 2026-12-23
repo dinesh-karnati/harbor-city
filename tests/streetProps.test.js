@@ -22,7 +22,7 @@ test('props leave the pedestrian loop open throughout the city', () => {
 test('cross streets have different consistent original names', () => {
   assert.equal(new Set(ALL_STREET_NAMES).size,14);
   const props=createStreetProps(createLayout().blocks);
-  assert.equal(new Set(props.signs.map(s=>s.avenue)).size,6);
-  assert.equal(new Set(props.signs.map(s=>s.street)).size,6);
+  assert.equal(new Set(props.signs.map(s=>s.avenue)).size,7);
+  assert.equal(new Set(props.signs.map(s=>s.street)).size,7);
   for(const sign of props.signs) assert.notEqual(sign.avenue,sign.street);
 });

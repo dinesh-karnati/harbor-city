@@ -17,6 +17,9 @@ export function createStreetProps(blocks) {
     bins.push({ x: b.maxX - 1.1, z: b.minZ + 15.1 });
     // Outside the walking loop, clear of the regular street trees/lamps.
     signs.push({ x: b.minX + 1.2, z: b.minZ + 1.2, avenue: AVENUES[b.i], street: STREETS[b.j] });
+    if (b.i === 5) signs.push({ x: b.maxX - 1.2, z: b.minZ + 1.2, avenue: AVENUES[b.i + 1], street: STREETS[b.j] });
+    if (b.j === 5) signs.push({ x: b.minX + 1.2, z: b.maxZ - 1.2, avenue: AVENUES[b.i], street: STREETS[b.j + 1] });
+    if (b.i === 5 && b.j === 5) signs.push({ x: b.maxX - 1.2, z: b.maxZ - 1.2, avenue: AVENUES[b.i + 1], street: STREETS[b.j + 1] });
   }
   return { benches, bins, signs };
 }

@@ -27,7 +27,7 @@ renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 1 / 30);
   if (!hud.paused) game.update(dt);
-  visuals.render(now, !hud.paused);
+  hud.setFps(visuals.render(now, !hud.paused));
   input.endFrame();
 });
 

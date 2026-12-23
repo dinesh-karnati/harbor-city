@@ -10,7 +10,8 @@ import { visualAssetsReady } from './textures.js';
 // Soft shadows and HDR bloom are available in cinematic mode. On slower
 // devices we progressively reduce pixel cost, then skip the extra passes.
 export function createVisuals(renderer, scene, camera) {
-  const forced = new URLSearchParams(location.search).get('quality');
+  const requested = new URLSearchParams(location.search).get('quality');
+  const forced = ['cinematic', 'performance'].includes(requested) ? requested : null;
   const tiers = [
     { name: 'cinematic', scale: 1, shadows: true, bloom: true },
     { name: 'balanced', scale: 0.8, shadows: true, bloom: false },
@@ -28,6 +29,11 @@ export function createVisuals(renderer, scene, camera) {
   renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  const gl = renderer.getContext();
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  renderer.domElement.dataset.gpuRenderer = debug
+    ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
+    : gl.getParameter(gl.RENDERER);
   const buildComposer = () => {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -62,7 +68,7 @@ export function createVisuals(renderer, scene, camera) {
       renderer.shadowMap.needsUpdate = q.shadows && shadowFrame++ % 4 === 0;
       if (q.bloom) composer.render(); else renderer.render(scene, camera);
       const eligible = playing && !document.hidden && visualAssetsReady();
-      if (!eligible) policy.resetStreak();
+      if (!eligible) { policy.resetStreak(); delete renderer.domElement.dataset.measuredFps; }
       const fps = sampler.frame(now, eligible);
       if (fps !== null) {
         renderer.domElement.dataset.measuredFps = fps.toFixed(1);
@@ -73,6 +79,7 @@ export function createVisuals(renderer, scene, camera) {
           sampler.reset(); // Ignore quality-transition and shader warm-up frames.
         }
       }
+      return eligible ? fps : null;
     },
   };
 }

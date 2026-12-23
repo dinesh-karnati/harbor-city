@@ -25,12 +25,10 @@ export function createHud({ onPlay }) {
 
   const prompt = el('div', 'prompt');
   const status = el('div', 'status');
-  const fps = el('div', 'fps');
+  const fps = el('div', 'fps', 'FPS —');
   document.body.append(prompt, status, fps, menu);
 
   let open = true;
-  let frames = 0;
-  let since = performance.now();
   let notice = '';
   let noticeUntil = 0;
 
@@ -53,18 +51,14 @@ export function createHud({ onPlay }) {
       notice = text;
       noticeUntil = performance.now() + 1500;
     },
+    setFps(measured) { if (measured !== null) fps.textContent = `${Math.round(measured)} FPS`; },
     update({ driving, speed, canEnter }) {
       const now = performance.now();
       const text = now < noticeUntil ? notice : driving ? 'E: get out' : canEnter ? 'E: drive' : '';
       if (prompt.textContent !== text) prompt.textContent = text;
       prompt.hidden = !text;
       status.textContent = driving ? `${Math.round(Math.abs(speed) * 3.6)} km/h` : 'On foot';
-      frames += 1;
-      if (now - since >= 500) {
-        fps.textContent = `${Math.round((frames * 1000) / (now - since))} FPS`;
-        frames = 0;
-        since = now;
-      }
+
     },
   };
 }
