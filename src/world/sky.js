@@ -3,19 +3,23 @@ import * as THREE from 'three';
 import { texture } from '../core/textures.js';
 import { SHORE_LIMIT } from '../config.js';
 
-const SUN_DIR = new THREE.Vector3(-0.30, 0.24, 0.91).normalize();
+const SUN_DIR = new THREE.Vector3(-0.30, 0.10, 0.91).normalize();
 const HORIZON = 0xe1a58b;
 
 export function createSky(scene) {
   scene.fog = new THREE.FogExp2(HORIZON, 0.0052);
 
+  const sunsetMap = texture('sunset-environment.webp', { repeat: false });
+  sunsetMap.mapping = THREE.EquirectangularReflectionMapping;
+  scene.environment = sunsetMap;
+  scene.environmentIntensity = 0.60;
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(800, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { sunDir: { value: SUN_DIR }, sunsetMap: { value: texture('sunset-environment.webp', { repeat: false }) } },
+      uniforms: { sunDir: { value: SUN_DIR }, sunsetMap: { value: sunsetMap } },
       vertexShader: `varying vec3 vDir;
         void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform vec3 sunDir; uniform sampler2D sunsetMap; varying vec3 vDir;
@@ -24,9 +28,19 @@ export function createSky(scene) {
           float longitude = atan(d.x, d.z) - atan(sunDir.x, sunDir.z);
           vec2 uv = vec2(fract(longitude / 6.2831853 + 0.5), asin(d.y) / 3.14159265 + 0.5);
           vec3 c = texture2D(sunsetMap, uv).rgb;
+          // Blend mirrored opposing edge samples into a shared seam. At
+          // longitude ±π both sides evaluate to the same average color.
+          float edgeDistance = min(uv.x, 1.0 - uv.x);
+          if (edgeDistance < 0.075) {
+            vec3 edgeColor = (texture2D(sunsetMap, vec2(edgeDistance, uv.y)).rgb
+              + texture2D(sunsetMap, vec2(1.0 - edgeDistance, uv.y)).rgb) * 0.5;
+            c = mix(edgeColor, c, smoothstep(0.0, 0.075, edgeDistance));
+          }
           float alignment = max(dot(d, sunDir), 0.0);
           c += vec3(1.2, 0.46, 0.12) * pow(alignment, 90.0) * 0.30;
-          c += vec3(5.0, 2.5, 0.85) * smoothstep(0.9994, 0.99975, alignment);
+          // The source panorama contains only diffuse sunset haze, no sun
+          // disk. This single analytic disk is aligned with the world light.
+          c += vec3(4.0, 2.0, 0.70) * smoothstep(0.9994, 0.99975, alignment);
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

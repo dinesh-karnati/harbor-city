@@ -1,6 +1,7 @@
 // Every geometry and material in the game is created once, here, and shared.
 import * as THREE from 'three';
 import { texture } from './textures.js';
+import { FACADE_STYLES } from '../world/facadeGrid.js';
 
 const lambert = (color) => new THREE.MeshLambertMaterial({ color });
 const basic = (color) => new THREE.MeshBasicMaterial({ color });
@@ -90,26 +91,23 @@ export const mat = {
 
 // Four photo-texture facade variations. Bright warm pixels become real emissive
 // window highlights, instead of painting all windows the same flat color.
-const facades = [
-  ['brick', 11.2, 12.8],
-  ['deco', 9.6, 9.6],
-  ['glass', 11.2, 12.8],
-  ['concrete', 11.2, 12.8],
-];
-export const facadeCount = facades.length;
+export const facadeCount = FACADE_STYLES.length;
 export function createFacadeMaterial(index) {
-  const [name, tileWidth, tileHeight] = facades[index];
+  const { name } = FACADE_STYLES[index];
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texture('facade-' + name + '.webp') });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.facadeScale = { value: new THREE.Vector2(tileWidth, tileHeight) };
-    shader.vertexShader = worldCoordinates(shader.vertexShader, 'vFacadePos')
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadeNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacadeNormal = normal;');
+    // Local unit box coordinates and per-building whole-tile counts.
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 facadeRepeats; varying vec3 vFacadeLocal; varying vec3 vFacadeNormal; varying vec3 vFacadeRepeats;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacadeLocal = position; vFacadeNormal = normal; vFacadeRepeats = facadeRepeats;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadePos; varying vec3 vFacadeNormal; uniform vec2 facadeScale;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadeLocal; varying vec3 vFacadeNormal; varying vec3 vFacadeRepeats;')
       .replace('#include <map_fragment>', `
-        float along = abs(vFacadeNormal.x) > 0.5 ? vFacadePos.z : vFacadePos.x;
-        vec3 facadeSample = texture2D(map, vec2(along, vFacadePos.y) / facadeScale).rgb;
+        bool xFace = abs(vFacadeNormal.x) > 0.5;
+        float along = xFace ? vFacadeLocal.z + 0.5 : vFacadeLocal.x + 0.5;
+        float horizontal = xFace ? vFacadeRepeats.z : vFacadeRepeats.x;
+        vec2 facadeUV = vec2(along * horizontal, vFacadeLocal.y * vFacadeRepeats.y);
+        vec3 facadeSample = texture2D(map, facadeUV).rgb;
         diffuseColor.rgb *= abs(vFacadeNormal.y) < 0.5 ? facadeSample : vec3(0.22);
       `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

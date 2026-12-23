@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   BLOCKS, BLOCK, ROAD, CURB_HEIGHT, roadLine, ROAD_EDGE, WORLD_LIMIT, SHORE_LIMIT,
 } from '../config.js';
+import { facadeRepeatCounts } from './facadeGrid.js';
 import { geo, mat, instances, createFacadeMaterial, facadeCount } from '../core/materials.js';
 
 export function buildCity(scene, layout) {
@@ -81,7 +82,13 @@ export function buildCity(scene, layout) {
   layout.buildings.forEach((b, i) => {
     walls[i % facadeCount].push({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d });
   });
-  walls.forEach((batch, i) => scene.add(instances(geo.pillar, createFacadeMaterial(i), batch, { cast: true, receive: true })));
+  walls.forEach((batch, i) => {
+    const geometry = geo.pillar.clone();
+    geometry.setAttribute('facadeRepeats', new THREE.InstancedBufferAttribute(
+      new Float32Array(batch.flatMap(b => facadeRepeatCounts(b, i))), 3,
+    ));
+    scene.add(instances(geometry, createFacadeMaterial(i), batch, { cast: true, receive: true }));
+  });
   const roofs = layout.buildings.flatMap((b) => [
     { x: b.x, y: b.h, z: b.z, sx: b.w + 0.32, sy: 0.35, sz: b.d + 0.32 },
     { x: b.x + b.w * 0.18, y: b.h + 0.4, z: b.z - b.d * 0.15, sx: b.w * 0.29, sy: 1.6, sz: b.d * 0.32 },
