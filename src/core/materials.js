@@ -78,6 +78,7 @@ export const mat = {
   pool: new THREE.MeshBasicMaterial({
     color: 0xffb566, map: softPool(), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending,
   }),
+  contactShadow: new THREE.MeshBasicMaterial({color: 0x1f1b18, map: softPool(), transparent: true, opacity: 0.65, depthWrite: false}),
   carDark: lambert(0x1c2029),
   carLights: new THREE.MeshBasicMaterial({ vertexColors: true }),
   cloth: lambert(0xffffff),
