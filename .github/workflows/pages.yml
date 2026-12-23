@@ -4,33 +4,73 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Cinematic Sunset Preview CI]
+    types: [completed]
+    branches: [upgrade/cinematic-sunset]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  actions: read
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    # A failing preview never starts a Pages deployment or replaces the live site.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
       - run: npm install
       - run: npm test
       - run: npm run build
+
+      # A successful branch push supplies the exact tested preview artifact.
+      - name: Download tested cinematic preview
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: cinematic-sunset-dist
+          path: dist/preview/cinematic-sunset
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # A root update can reuse the latest successful preview, never an
+      # untested branch or a failed build. Absence of an artifact must not
+      # prevent deploying the working main game.
+      - name: Preserve latest successful preview on main updates
+        if: github.event_name != 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run_id="$(gh run list --workflow preview-ci.yml --branch upgrade/cinematic-sunset --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
+          if [ -n "$run_id" ]; then
+            if gh run download "$run_id" --name cinematic-sunset-dist --dir "$RUNNER_TEMP/cinematic-sunset"; then
+              mkdir -p dist/preview/cinematic-sunset
+              cp -a "$RUNNER_TEMP/cinematic-sunset/." dist/preview/cinematic-sunset/
+            else
+              echo "::warning::No usable preview artifact; publishing tested main only."
+            fi
+          fi
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
