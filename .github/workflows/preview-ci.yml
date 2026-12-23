@@ -1,0 +1,30 @@
+name: Cinematic Sunset Preview CI
+
+on:
+  push:
+    branches: [upgrade/cinematic-sunset]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-preview:
+    if: github.ref == 'refs/heads/upgrade/cinematic-sunset'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinematic-sunset-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 30
