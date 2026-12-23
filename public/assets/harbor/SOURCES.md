@@ -44,7 +44,7 @@ The four facade textures were cropped from one generated atlas. The ground textu
 | Traffic vehicle models | Three.js shared beveled geometry in `src/cars/carModel.js` | None | Original low-poly traffic car bodies, cabin, wheels, lights | MIT repository code |
 | Buildings, roofs, foliage, street lamps, sign posts, benches, bins, road paint, water, sun and light pools | Three.js procedural geometry/shaders and data texture in `src/world/city.js`, `src/world/sky.js` and `src/core/materials.js` | None | Original procedural models; facade/ground/sky images separately sourced above | MIT repository code |
 | Street-name atlas | CanvasTexture generated from original names in `src/world/streetProps.js` and `src/world/city.js` | None | Fourteen original avenue/street names | MIT repository code |
-| `../../../docs/visual-validation/before.jpg` and after screenshots | Cloud Chrome screenshots of the actual rendered game | None | Same original spawn camera view; rendered game, not a generated concept | Game code and depicted asset terms above |
+| `../../../docs/visual-validation/before.jpg` and `../../../docs/visual-validation/after.jpg` | Cloud Chrome screenshots of the actual rendered game | None | Same original spawn camera view; rendered game, not a generated concept | Game code and depicted asset terms above |
 
 The character concept is a generated image, but the player mesh is intentionally built and animated in code. No independent Higgsfield character rig is claimed. The sky photo-like image has diffuse sunset haze; the sun disk and seam blending are procedural.
 
