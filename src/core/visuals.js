@@ -4,6 +4,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createFpsSampler, createQualityPolicy } from './qualityPolicy.js';
+import { visualAssetsReady } from './textures.js';
 
 // Soft shadows and HDR bloom are available in cinematic mode. On slower
 // devices we progressively reduce pixel cost, then skip the extra passes.
@@ -18,7 +20,10 @@ export function createVisuals(renderer, scene, camera) {
   ];
   let tier = forced === 'cinematic' ? 0 : forced === 'performance' ? 3 : 0;
   let composer = null;
-  let frames = 0, last = performance.now(), shadowFrame = 0;
+  const policy = createQualityPolicy({ tiers: tiers.length, initial: tier });
+  const sampler = createFpsSampler();
+  let shadowFrame = 0;
+  document.addEventListener('visibilitychange', () => { sampler.reset(); policy.resetStreak(); });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -50,20 +55,23 @@ export function createVisuals(renderer, scene, camera) {
   apply();
   return {
     resize,
-    render(now) {
+    render(now, playing = true) {
       const q = tiers[tier];
       // Shadow refresh is amortized instead of redrawing the entire shadow
       // scene at 60 Hz. Dynamic objects still cast moving shadows.
       renderer.shadowMap.needsUpdate = q.shadows && shadowFrame++ % 4 === 0;
       if (q.bloom) composer.render(); else renderer.render(scene, camera);
-      frames++;
-      if (now - last > 1800) {
-        const fps = frames * 1000 / (now - last);
+      const eligible = playing && !document.hidden && visualAssetsReady();
+      if (!eligible) policy.resetStreak();
+      const fps = sampler.frame(now, eligible);
+      if (fps !== null) {
         renderer.domElement.dataset.measuredFps = fps.toFixed(1);
         renderer.domElement.dataset.drawCalls = String(renderer.info.render.calls);
-        if (!forced && fps < 51 && tier < tiers.length - 1) { tier++; apply(); }
-        frames = 0;
-        last = now;
+        if (!forced && policy.record(fps)) {
+          tier = policy.tier;
+          apply();
+          sampler.reset(); // Ignore quality-transition and shader warm-up frames.
+        }
       }
     },
   };

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from '../core/materials.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { assetUrl } from '../core/textures.js';
+import { assetUrl, trackVisualAsset } from '../core/textures.js';
 
 const block = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 const rounded = (w, h, d, r, x, y, z) => new RoundedBoxGeometry(w, h, d, 1, r).translate(x, y, z);
@@ -68,12 +68,16 @@ export function createCarModel(scene, colorIndex) {
   // The starter car alone uses the generated, optimized GLB. Every traffic
   // car keeps inexpensive shared geometry and the exact same physics.
   if (colorIndex === 0) {
+    const finished = trackVisualAsset();
     import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) =>
       new GLTFLoader().loadAsync(assetUrl('hero-coupe.glb'))
     ).then(({ scene: model }) => {
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
       if (size.x > size.z) model.rotation.y = Math.PI / 2;
+      // The generated front originally pointed -Z (towards the follow camera).
+      // Game yaw zero faces +Z; rotate the model, never the physics heading.
+      model.rotation.y += Math.PI;
       bounds.setFromObject(model);
       bounds.getSize(size);
       const scale = 4.4 / size.z;
@@ -86,13 +90,14 @@ export function createCarModel(scene, colorIndex) {
         object.castShadow = true;
         object.receiveShadow = true;
         if (object.material.isMeshStandardMaterial) {
-          object.material.metalness = 0.55;
-          object.material.roughness = 0.75;
+          object.material.metalness = 0.38;
+          object.material.roughness = 0.65;
+          object.material.envMapIntensity = 0.65;
         }
       });
       for (const child of [...root.children]) root.remove(child);
       root.add(model);
-    }).catch(error => console.warn('Using the shared car model: hero asset did not load.', error));
+    }).catch(error => console.warn('Using the shared car model: hero asset did not load.', error)).finally(finished);
   }
   return {
     root,
