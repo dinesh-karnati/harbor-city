@@ -53,7 +53,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          run_id="$(gh run list --workflow preview-ci.yml --branch upgrade/cinematic-sunset --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
+          # A separately tested upgrade can be fast-forwarded into the
+          # cinematic branch. Reuse a successful build of its exact SHA,
+          # including one from the isolated upgrade branch.
+          preview_sha="$(gh api "repos/$GH_REPO/git/ref/heads/upgrade/cinematic-sunset" --jq '.object.sha' 2>/dev/null || true)"
+          run_id=""
+          if [ -n "$preview_sha" ]; then
+            run_id="$(gh run list --workflow preview-ci.yml --commit "$preview_sha" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
+          fi
+          if [ -z "$run_id" ]; then
+            run_id="$(gh run list --workflow preview-ci.yml --branch upgrade/cinematic-sunset --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
+          fi
           if [ -n "$run_id" ]; then
             if gh run download "$run_id" --name cinematic-sunset-dist --dir "$RUNNER_TEMP/cinematic-sunset"; then
               mkdir -p dist/preview/cinematic-sunset
