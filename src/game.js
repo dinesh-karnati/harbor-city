@@ -21,7 +21,7 @@ export function createGame(scene, camera, input, hud) {
   const layout = createLayout();
   const collision = new CollisionWorld();
   addStaticColliders(collision, layout);
-  buildCity(scene, layout);
+  const treeDetail = buildCity(scene, layout);
   const sky = createSky(scene);
   const lights = createTrafficLights(scene, collision);
   const crowd = createPedestrians(scene, layout.blocks, collision);
@@ -110,6 +110,7 @@ export function createGame(scene, camera, input, hud) {
       follow.update(walker, 1.6, 6, dt);
     }
     trafficLooks.update();
+    treeDetail.update(driving ?? walker);
     sky.update(dt, camera, driving ?? walker);
     hud.update({
       driving: Boolean(driving),
@@ -121,6 +122,7 @@ export function createGame(scene, camera, input, hud) {
   /** Puts the camera and sky in place before the first frame is played. */
   function prime() {
     crowd.update(0, walker, []);
+    treeDetail.update(walker);
     model.animate(walker, 0);
     follow.update(walker, 1.6, 6, 0);
     lights.update(0);

@@ -5,6 +5,8 @@ import {
 } from '../config.js';
 import { createStreetProps, ALL_STREET_NAMES } from './streetProps.js';
 import { facadeRepeatCounts } from './facadeGrid.js';
+import { createTreeDetail } from './treeDetail.js';
+import { buildUrbanDetail } from './urbanDetail.js';
 import { geo, mat, instances, createFacadeMaterial, facadeCount } from '../core/materials.js';
 
 export function buildCity(scene, layout) {
@@ -81,7 +83,7 @@ export function buildCity(scene, layout) {
   // materials is drawn as one batch, with world-space texture coordinates.
   const walls = Array.from({ length: facadeCount }, () => []);
   layout.buildings.forEach((b, i) => {
-    walls[i % facadeCount].push({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d });
+    walls[(i * 7 + Math.floor(i / 4) * 3 + Math.floor(i / 13)) % facadeCount].push({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d, color: [0xffffff, 0xebeff5, 0xf7e5d4, 0xdce5e1][(i * 13 + Math.floor(i / 7)) % 4] });
   });
   walls.forEach((batch, i) => {
     const geometry = geo.pillar.clone();
@@ -126,8 +128,10 @@ export function buildCity(scene, layout) {
     { x: t.x - 0.62 * t.s, y: 3.55 * t.s, z: t.z + 0.45 * t.s, sx: t.s * 0.75, sy: t.s * 0.82, sz: t.s * 0.78, ry: i, color: 0x91ad7c },
     { x: t.x + 0.63 * t.s, y: 4.05 * t.s, z: t.z - 0.3 * t.s, sx: t.s * 0.73, sy: t.s * 0.80, sz: t.s * 0.73, ry: -i, color: 0x577d53 },
   ]);
-  scene.add(instances(geo.trunk, mat.trunk, trees, { cast: true }));
-  scene.add(instances(geo.canopy, mat.leaves, canopies, { cast: true, receive: true }));
+  const trunkBatch = instances(geo.trunk, mat.trunk, trees, { cast: true });
+  const crownBatch = instances(geo.canopy, mat.leaves, canopies, { cast: true, receive: true });
+  scene.add(trunkBatch, crownBatch);
+  const treeDetail = createTreeDetail(scene, layout.trees, trunkBatch, crownBatch);
 
   // Street lights: pole, arm, glowing head, and a painted light pool instead of a real light.
   const out = (l, d) => ({ x: l.x + Math.sin(l.yaw) * d, z: l.z + Math.cos(l.yaw) * d });
@@ -136,6 +140,7 @@ export function buildCity(scene, layout) {
   scene.add(instances(geo.box, mat.lampGlow, layout.lamps.map((l) => ({ ...out(l, 1.2), y: 5.4, sx: 0.35, sy: 0.18, sz: 0.6, ry: l.yaw }))));
   scene.add(instances(geo.flat, mat.pool, layout.lamps.map((l) => ({ ...out(l, 1.8), y: 0.18, sx: 8, sz: 8 }))));
   buildStreetProps(scene, layout);
+  buildUrbanDetail(scene, layout);
 
   // Boundary wall on the three landward sides.
   const W = WORLD_LIMIT;
@@ -146,6 +151,7 @@ export function buildCity(scene, layout) {
     { x: 0, z: -W - 0.5, sx: W * 2 + 2, sy: 1.2, sz: 1 },
     { x: 0, z: SHORE_LIMIT + 0.5, sx: W * 2 + 2, sy: 0.3, sz: 0.4 },
   ], { cast: true, receive: true }));
+  return treeDetail;
 }
 
 // Props share exact positions with collision registration in layout.js.
