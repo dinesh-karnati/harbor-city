@@ -4,6 +4,8 @@ A small open-world prototype: a coastal city at sunset that you can walk and dri
 
 **Play it:** https://dinesh-karnati.github.io/harbor-city/
 
+**Cinematic preview:** https://dinesh-karnati.github.io/harbor-city/preview/cinematic-sunset/
+
 ## Run it
 
 With Node.js installed (20.19 or newer), from the project folder:
@@ -42,7 +44,7 @@ Tests: `npm test`. Production build: `npm run build`, then `npm run preview`.
 
 ## Simplifications
 
-- Characters and cars are built from boxes and cylinders. Wheels do not spin or steer.
+- Characters and traffic cars use shared low-poly geometry. The precision Harbor GT starter coupe uses an attributed, optimized mesh, animated original wheels, damped steering and brake lamps. Traffic wheels remain static.
 - Street lamps glow and paint a pool of light on the ground but cast no real light.
 - Only the sun casts shadows, in a box that follows you.
 - Cars do not damage or shove each other. You cannot run over pedestrians; they are pushed aside.

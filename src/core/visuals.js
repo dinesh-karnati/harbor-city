@@ -29,6 +29,9 @@ export function createVisuals(renderer, scene, camera) {
   renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  // Count the entire scene, shadow and compositor work, not just the last
+  // full-screen output pass (which previously reported one draw call).
+  renderer.info.autoReset = false;
   const gl = renderer.getContext();
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   renderer.domElement.dataset.gpuRenderer = debug
@@ -62,6 +65,8 @@ export function createVisuals(renderer, scene, camera) {
   return {
     resize,
     render(now, playing = true) {
+      if (document.hidden) { sampler.reset(); policy.resetStreak(); return null; }
+      renderer.info.reset();
       const q = tiers[tier];
       // Shadow refresh is amortized instead of redrawing the entire shadow
       // scene at 60 Hz. Dynamic objects still cast moving shadows.
@@ -73,6 +78,7 @@ export function createVisuals(renderer, scene, camera) {
       if (fps !== null) {
         renderer.domElement.dataset.measuredFps = fps.toFixed(1);
         renderer.domElement.dataset.drawCalls = String(renderer.info.render.calls);
+        renderer.domElement.dataset.triangles = String(renderer.info.render.triangles);
         if (!forced && policy.record(fps)) {
           tier = policy.tier;
           apply();

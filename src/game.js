@@ -86,6 +86,9 @@ export function createGame(scene, camera, input, hud) {
       car.model.place(car);
     }
 
+    // Keep the parked hero vehicle's brake lights and steering settling after exit.
+    const hero = garage.cars[0];
+    if (hero !== driving) hero.model.place(hero, { dt });
     const circles = garage.circles(driving);
     if (driving) {
       stepCar(driving, { throttle: input.forward, steer: input.side, brake: input.space }, dt, collision, circles);
