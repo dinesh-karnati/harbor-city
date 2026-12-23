@@ -19,28 +19,16 @@ export function createPlayerModel(scene) {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = false;
-      // Original midnight-violet / stone streetwear colorway. Use the bind-pose
-      // model position to distinguish the fabric while preserving face/hands.
-      const m = o.material.clone();
-      m.roughness = 0.86;
+      // Keep the model's own colours, only warmer and richer so the skin does
+      // not wash out under the pale sunset light.
       m.onBeforeCompile = shader => {
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vClothPoint;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvClothPoint = position;');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vClothPoint;')
           .replace('#include <map_fragment>', `#include <map_fragment>
-            vec3 c = diffuseColor.rgb;
-            float chroma = max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
-            // Neutral hoodie fabric gets a deep plum tint; preserve shoes,
-            // hair, denim, skin and the fine wrinkles in the base texture.
-            if (chroma < 0.13 && c.r > 0.09 && c.r < 0.72 &&
-                abs(vClothPoint.y) > 0.18) {
-              diffuseColor.rgb = mix(c, c * vec3(0.60,0.54,0.82),0.82);
-            }
+            float grey = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = max(vec3(0.0), mix(vec3(grey), diffuseColor.rgb, 1.35)) * vec3(1.06, 0.98, 0.90);
           `);
       };
-      m.customProgramCacheKey = () => 'harbor-streetwear-v1';
+      m.customProgramCacheKey = () => 'harbor-walker-warm-v1';
       o.material = m;
     });
     mixer = new THREE.AnimationMixer(character);
