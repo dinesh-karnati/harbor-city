@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from '../core/materials.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { assetUrl, trackVisualAsset } from '../core/textures.js';
+import { createRollState, rollWheels, TRAFFIC_WHEEL_RADIUS } from './trafficWheels.js';
 
 const block = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 const rounded = (w, h, d, r, x, y, z) => new RoundedBoxGeometry(w, h, d, 1, r).translate(x, y, z);
@@ -29,12 +30,10 @@ const paintGeometry = mergeGeometries([
   block(0.11, 0.45, 0.10, -0.73, 1.27, -0.22),
 ]);
 
-const wheel = (x, z) => new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12).rotateZ(Math.PI / 2).translate(x, 0.42, z).toNonIndexed();
 const darkGeometry = mergeGeometries([
   cabin(),
   rounded(1.55, 0.15, 0.17, 0.04, 0, 0.58, 2.10),
   rounded(1.70, 0.12, 0.19, 0.04, 0, 0.48, -2.1),
-  wheel(-0.95, 1.4), wheel(0.95, 1.4), wheel(-0.95, -1.4), wheel(0.95, -1.4),
 ]);
 
 function tinted(geometry, hex) {
@@ -44,9 +43,18 @@ function tinted(geometry, hex) {
   geometry.setAttribute('color', new THREE.BufferAttribute(data, 3));
   return geometry;
 }
-const wheelRims = mergeGeometries([-1, 1].flatMap(side => [-1.4, 1.4].map(z =>
-  new THREE.CylinderGeometry(0.23, 0.23, 0.03, 10).rotateZ(Math.PI / 2).translate(side * 1.09, 0.42, z).toNonIndexed())));
-const rimMaterial = new THREE.MeshLambertMaterial({ color: 0xa3aaaf });
+// One wheel mesh, drawn four times per car. The crossed spokes make the
+// rotation visible.
+const wheelGeometry = mergeGeometries([
+  tinted(new THREE.CylinderGeometry(TRAFFIC_WHEEL_RADIUS, TRAFFIC_WHEEL_RADIUS, 0.28, 16).rotateZ(Math.PI / 2).toNonIndexed(), 0x17191f),
+  tinted(new THREE.CylinderGeometry(0.25, 0.25, 0.30, 12).rotateZ(Math.PI / 2).toNonIndexed(), 0x4a5058),
+  ...[-0.16, 0.16].flatMap(x => [
+    tinted(block(0.02, 0.44, 0.07, x, 0, 0), 0xc3c9ce),
+    tinted(block(0.02, 0.07, 0.44, x, 0, 0), 0xc3c9ce),
+  ]),
+]);
+const wheelMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+const AXLE_POSITIONS = [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]];
 const lightGeometry = mergeGeometries([
   tinted(block(0.42, 0.18, 0.06, -0.65, 0.8, 2.22), 0xffeecc),
   tinted(block(0.42, 0.18, 0.06, 0.65, 0.8, 2.22), 0xffeecc),
@@ -63,7 +71,23 @@ export function createCarModel(scene, colorIndex) {
   const dark = new THREE.Mesh(darkGeometry, mat.carDark);
   body.castShadow = true;
   dark.castShadow = true;
-  root.add(body, dark, new THREE.Mesh(lightGeometry, mat.carLights), new THREE.Mesh(wheelRims, rimMaterial));
+  root.add(body, dark, new THREE.Mesh(lightGeometry, mat.carLights));
+  const wheels = new THREE.InstancedMesh(wheelGeometry, wheelMaterial, 4);
+  wheels.castShadow = true;
+  const roll = createRollState();
+  const dummy = new THREE.Object3D();
+  dummy.rotation.order = 'YXZ';
+  const poseWheels = () => {
+    AXLE_POSITIONS.forEach(([x, z], i) => {
+      dummy.position.set(x, TRAFFIC_WHEEL_RADIUS, z);
+      dummy.rotation.set(roll.spin, z > 0 ? roll.steer : 0, 0);
+      dummy.updateMatrix();
+      wheels.setMatrixAt(i, dummy.matrix);
+    });
+    wheels.instanceMatrix.needsUpdate = true;
+  };
+  poseWheels();
+  root.add(wheels);
   scene.add(root);
   // The starter car alone uses the optimized precision GLB. Every traffic
   // car keeps inexpensive shared geometry and the exact same physics.
@@ -89,6 +113,10 @@ export function createCarModel(scene, colorIndex) {
       lastInput = input;
       root.position.set(car.x, 0, car.z);
       root.rotation.y = car.yaw;
+      if (!precision) {
+        rollWheels(roll, car);
+        poseWheels();
+      }
       precision?.update(car, input);
     },
   };
