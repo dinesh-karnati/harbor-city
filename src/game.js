@@ -1,4 +1,5 @@
 // Builds the world and advances one frame at a time.
+import * as THREE from 'three';
 import { createLayout, addStaticColliders, groundHeight, makeRandom } from './world/layout.js';
 import { buildCity } from './world/city.js';
 import { createSky } from './world/sky.js';
@@ -13,7 +14,10 @@ import { createTrafficLooks } from './cars/trafficLooks.js';
 import { stepCar, carCircles } from './cars/carPhysics.js';
 import { createDriver, stepDriver, exits } from './cars/traffic.js';
 import { createPedestrians } from './npc/pedestrians.js';
-import { BLOCKS, PITCH, ROAD } from './config.js';
+import { BLOCKS, PITCH, ROAD, CURB_HEIGHT } from './config.js';
+import { createNewYork, createDeckWorld, EMPIRE, DECK_Y, LIFT, DECK_LIFT } from './world/nyc.js';
+import { createArsenal, createVitals, createDrones, firstHit } from './player/combat.js';
+import { createCombatView } from './ui/combatView.js';
 import { createDelivery, deliveryPoints } from './world/delivery.js';
 import { createMissionView } from './ui/missionView.js';
 import { createSound } from './core/sound.js';
@@ -30,8 +34,15 @@ export function createGame(scene, camera, input, hud) {
   const crowd = createPedestrians(scene, layout.blocks, collision);
 
   const walker = createWalker(layout.spawn.x, layout.spawn.z);
+  walker.yaw = Math.PI; // face Times Square
   const model = createPlayerModel(scene);
-  const follow = createFollowCamera(camera, collision);
+  const follow = createFollowCamera(camera, collision, Math.PI);
+  // The camera keeps one collision world; indoors and the deck swap it.
+  const deck = createDeckWorld();
+  const deckFollow = createFollowCamera(camera, deck, Math.PI);
+  const newYork = createNewYork(scene);
+  layout.buildings.filter((b) => Math.abs(b.x) < 25 && Math.abs(b.z) < 25).forEach(newYork.dress);
+  let onDeck = false;
 
   const garage = createGarage();
   const addCar = (car) => {
@@ -90,9 +101,118 @@ export function createGame(scene, camera, input, hud) {
     }
   }
 
+  const arsenal = createArsenal();
+  const vitals = createVitals();
+  const drones = createDrones();
+  const combatView = createCombatView(scene);
+  const cam = () => (onDeck ? deckFollow : follow);
+  const near = (spot, r) => Math.hypot(walker.x - spot.x, walker.z - spot.z) < r;
+
+  function takeLift() {
+    const from = onDeck ? deckFollow : follow;
+    onDeck = !onDeck;
+    const spot = onDeck ? DECK_LIFT : LIFT;
+    Object.assign(walker, createWalker(spot.x, spot.z + (onDeck ? 0.6 : 1.5)), { yaw: 0 });
+    walker.y = onDeck ? DECK_Y : CURB_HEIGHT;
+    const to = cam();
+    to.state.yaw = onDeck ? 0 : from.state.yaw;
+    to.state.pitch = 0.2;
+    scene.fog.density = onDeck ? 0.0016 : 0.0052;
+    drones.clear();
+    hud.flash(onDeck ? 'Observation deck' : 'Lobby');
+  }
+
+  function knockOut() {
+    onDeck = false;
+    scene.fog.density = 0.0052;
+    if (driving) { driving.speed = 0; driving = null; }
+    Object.assign(walker, createWalker(layout.spawn.x, layout.spawn.z), { yaw: Math.PI });
+    model.root.visible = true;
+    drones.clear();
+    hud.flash('You were knocked out');
+  }
+
+  /** Fires along the crosshair and applies whatever it meets. */
+  function shoot(weapon, muzzle) {
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    const origin = camera.position.clone().addScaledVector(dir, cam().state.distance);
+    let limit = (onDeck ? deck : collision).raycast(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, weapon.range, 0);
+    if (dir.y < 0 && !onDeck) limit = Math.min(limit, origin.y / -dir.y);
+    const targets = [];
+    if (!onDeck) {
+      for (const p of crowd.people) if (!(p.down > 0)) targets.push({ x: p.x, z: p.z, y: CURB_HEIGHT, height: 1.9, r: 0.5, person: p });
+    }
+    for (const d of drones.list) if (d.x !== null) targets.push({ x: d.x, z: d.z, y: d.y - 0.45, height: 0.9, r: 0.9, drone: d });
+    const hit = firstHit(origin, dir, targets, limit);
+    const end = origin.clone().addScaledVector(dir, hit ? hit.distance : limit);
+    combatView.tracer(muzzle, end, arsenal.state.weapon === 'rifle' ? 0x7df9ff : 0xff5ad1);
+    combatView.impact(end);
+    sound.shot(arsenal.state.weapon);
+    for (const p of crowd.people) if (Math.hypot(p.x - walker.x, p.z - walker.z) < 30) p.flee = 8;
+    if (!hit) return;
+    if (hit.target.drone) {
+      hit.target.drone.health -= weapon.damage;
+      if (hit.target.drone.health <= 0) hud.flash('Drone destroyed');
+      return;
+    }
+    const p = hit.target.person;
+    p.health -= weapon.damage;
+    if (p.health <= 0) { p.down = 12; p.r = 0; }
+    if (!drones.list.length) hud.flash('Security drones alerted');
+    drones.raiseAlarm();
+  }
+
+  function updateCombat(dt) {
+    arsenal.update(dt);
+    vitals.update(dt);
+    if (input.wasPressed('KeyQ') && !driving) {
+      const wasHolstered = !arsenal.state.weapon;
+      arsenal.cycle();
+      if (wasHolstered) cam().state.pitch = 0.06;
+    }
+    if (input.wasPressed('KeyR')) arsenal.reload();
+    const weapon = arsenal.state.weapon;
+    if (driving) combatView.hideGuns();
+    else {
+      camera.updateMatrixWorld();
+      const muzzle = combatView.pose(model.root, weapon, camera.getWorldDirection(new THREE.Vector3()));
+      if (muzzle && input.fire) {
+        const fired = arsenal.trigger(input.wasPressed('KeyF'));
+        if (fired) shoot(fired, muzzle);
+      }
+    }
+    // Drones cannot follow you into the building.
+    if (!onDeck && Math.abs(walker.x - EMPIRE.x) < 16 && Math.abs(walker.z - EMPIRE.z) < 16 && drones.list.length) {
+      drones.clear();
+      hud.flash('You lost the drones');
+    }
+    const player = driving ?? walker;
+    const chest = new THREE.Vector3(player.x, (player.y ?? 0) + 1.2, player.z);
+    const sees = (d) => {
+      const to = chest.clone().sub(new THREE.Vector3(d.x, d.y, d.z));
+      const length = to.length();
+      to.normalize();
+      return (onDeck ? deck : collision).raycast(d.x, d.y, d.z, to.x, to.y, to.z, length, 0) >= length - 0.6;
+    };
+    for (const d of drones.update(dt, player, sees)) {
+      const aim = chest.clone();
+      if (!d.hit) aim.x += 1.2;
+      combatView.tracer(new THREE.Vector3(d.x, d.y, d.z), aim, 0xff3048);
+      sound.shot('drone');
+      if (!d.hit) continue;
+      combatView.pain();
+      if (vitals.hurt(7)) { knockOut(); break; }
+    }
+    combatView.update(dt, { arsenal: arsenal.state, health: vitals.state.health, drones: drones.list, onFoot: !driving });
+  }
+
   function update(dt) {
-    follow.look(input.takeMouse(), dt);
-    if (input.wasPressed('KeyE')) toggleCar();
+    cam().look(input.takeMouse(), dt);
+    if (input.wasPressed('KeyE')) {
+      if (!driving && near(onDeck ? DECK_LIFT : LIFT, 2.6)) takeLift();
+      else if (!onDeck) toggleCar();
+    }
+    newYork.update(dt);
     lights.update(dt);
 
     const onFoot = driving ? [] : [{ x: walker.x, z: walker.z, r: 0.5 }];
@@ -116,16 +236,22 @@ export function createGame(scene, camera, input, hud) {
       follow.followHeading(driving.yaw, driving.speed, dt);
       follow.update(driving, 1.8, 9, dt);
     } else {
-      crowd.update(dt, walker, circles);
-      const movers = [...circles, ...crowd.people];
+      crowd.update(dt, onDeck ? null : walker, circles);
+      const movers = onDeck ? [] : [...circles, ...crowd.people];
       stepWalker(
         walker,
         { forward: input.forward, side: input.side, sprint: input.sprint, jump: input.wasPressed('Space') },
-        follow.state.yaw, dt, collision, groundHeight, movers,
+        cam().state.yaw, dt, onDeck ? deck : collision, onDeck ? () => DECK_Y : groundHeight, movers,
       );
+      const armed = arsenal.state.weapon;
+      if (armed) walker.yaw = cam().state.yaw;
       model.animate(walker, dt);
-      follow.update(walker, 1.6, 6, dt);
+      // Over the right shoulder while a weapon is out.
+      const yaw = cam().state.yaw;
+      const side = armed ? 0.75 : 0;
+      cam().update({ x: walker.x - Math.cos(yaw) * side, y: walker.y, z: walker.z + Math.sin(yaw) * side }, armed ? 1.75 : 1.6, armed ? 3.6 : 6, dt);
     }
+    updateCombat(dt);
     updateMission(dt);
     sound.update(dt, {
       driving: Boolean(driving),
@@ -141,7 +267,8 @@ export function createGame(scene, camera, input, hud) {
     hud.update({
       driving: Boolean(driving),
       speed: driving?.speed ?? 0,
-      canEnter: !driving && garage.nearest(walker.x, walker.z) !== null,
+      canEnter: !driving && !onDeck && garage.nearest(walker.x, walker.z) !== null,
+      lift: !driving && near(onDeck ? DECK_LIFT : LIFT, 2.6) ? (onDeck ? 'E: lift down' : 'E: lift to the observation deck') : '',
     });
   }
 
@@ -153,6 +280,7 @@ export function createGame(scene, camera, input, hud) {
     follow.update(walker, 1.6, 6, 0);
     lights.update(0);
     sky.update(0, camera, walker);
+    newYork.update(0);
     updateMission(0);
   }
 
