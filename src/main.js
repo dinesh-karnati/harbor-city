@@ -33,6 +33,7 @@ renderer.setAnimationLoop((now) => {
   hud.setFps(visuals.render(now, !hud.paused));
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
   renderer.domElement.dataset.humanRig = game.playerModel.root.userData.humanRigLoaded ? "rigged" : "fallback";
+  renderer.domElement.dataset.trafficModels = String(game.garage.cars.filter(car => car.model.root.userData.trafficMeshLoaded).length);
   input.endFrame();
 });
 

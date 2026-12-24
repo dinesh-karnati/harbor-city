@@ -57,9 +57,10 @@ export async function createCrowdPoses(scene, people) {
   }));
   for (const mesh of batches.flat()) scene.add(mesh);
   return {
-    update() {
+    update(indexes) {
       for (const mesh of batches.flat()) mesh.count = 0;
-      people.forEach((p, n) => {
+      indexes.forEach(n => {
+        const p = people[n];
         const mesh = batches[n % CROWD_TYPES.length][poseIndex(p.phase, p.waiting || p.down > 0)];
         const size = 0.91 + ((n * 37) % 19) / 100;
         dummy.position.set(p.x, CURB_HEIGHT + (p.down > 0 ? 0.18 : 0), p.z);

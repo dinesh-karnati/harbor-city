@@ -68,7 +68,7 @@ textures and Meshopt meshes are already compressed for browser delivery.
 
 | File (under `street-life/`) | Source/model, pinned file | Tool / modification | Higgsfield job ID / prompt | License |
 |---|---|---|---|---|
-| hero-walker.glb | [Casual Walker LOD1](https://tevy.dev/models/casual-walker/v1/lod1.glb) | tevy; runtime violet streetwear tint, idle/walk crossfade | None; existing public model, not generated | CC0 1.0 |
+| hero-walker.glb | [Casual Walker LOD1](https://tevy.dev/models/casual-walker/v1/lod1.glb) | tevy; runtime navy, coral and mint streetwear material treatment, idle/walk crossfade | None; existing public model, not generated | CC0 1.0 |
 | hiker.glb | [Hiker LOD2](https://tevy.dev/models/hiker/v1/lod2.glb) | tevy; runtime sampled animation pose batches | None; existing public model | CC0 1.0 |
 | dog-walker.glb | [Dog Walker LOD2](https://tevy.dev/models/dog-walker/v1/lod2.glb) | tevy; runtime sampled animation pose batches | None; existing public model | CC0 1.0 |
 | road-worker.glb | [Road Worker LOD2](https://tevy.dev/models/road-worker/v1/lod2.glb) | tevy; runtime sampled animation pose batches | None; existing public model | CC0 1.0 |
@@ -98,3 +98,8 @@ Pinned binary checksums (SHA-256):
 - `plane-tree.glb`: `76001c5667fb27e2e3da3d9b512ab33a2108dd67bb98231ec69f55f069158da2` (563,224 bytes)
 - `road-worker.glb`: `6da3901a1d681887465874c153d32b5c01b0107bf9b5fb88ea61977c87e5d3ab` (253,596 bytes)
 - `suv.glb`: `58e1dd78021bd9d10c21980ae447b686d8a79cf9b01a0735bac79a8354b395e4` (73,424 bytes)
+
+### Afterglow arcade district
+
+- `src/world/arcadeDistrict.js`: original CanvasTexture storefront murals, brand lettering, interior illustrations, and shared Three.js trim geometry; no third-party or generated image assets. MIT repository code.
+- `src/player/player.js`: original navy/coral streetwear material treatment applied to the credited CC0 Casual Walker; existing model, rig and textures retained. No Higgsfield job or third-party character likeness.

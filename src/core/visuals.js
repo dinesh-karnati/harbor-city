@@ -61,11 +61,18 @@ export function createVisuals(renderer, scene, camera) {
     renderer.domElement.dataset.quality = q.name;
     resize();
   }
+  // Static repeating fine detail can opt into distance compaction.
+  // Collect once: creation of the static city is synchronous and complete.
+  const staticBudgetUpdates = [];
+  scene.traverse(object => {
+    if (object.userData.updateRenderBudget) staticBudgetUpdates.push(object.userData.updateRenderBudget);
+  });
   apply();
   return {
     resize,
     render(now, playing = true) {
       if (document.hidden) { sampler.reset(); policy.resetStreak(); return null; }
+      for (const update of staticBudgetUpdates) update(camera.position);
       renderer.info.reset();
       const q = tiers[tier];
       // Shadow refresh is amortized instead of redrawing the entire shadow

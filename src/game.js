@@ -15,6 +15,7 @@ import { stepCar, carCircles } from './cars/carPhysics.js';
 import { createDriver, stepDriver, exits } from './cars/traffic.js';
 import { createPedestrians } from './npc/pedestrians.js';
 import { BLOCKS, PITCH, ROAD, CURB_HEIGHT } from './config.js';
+import { buildArcadeDistrict } from './world/arcadeDistrict.js';
 import { createNewYork, createDeckWorld, EMPIRE, DECK_Y, LIFT, DECK_LIFT } from './world/nyc.js';
 import { createArsenal, createVitals, createDrones, firstHit } from './player/combat.js';
 import { createCombatView } from './ui/combatView.js';
@@ -41,7 +42,7 @@ export function createGame(scene, camera, input, hud) {
   const deck = createDeckWorld();
   const deckFollow = createFollowCamera(camera, deck, Math.PI);
   const newYork = createNewYork(scene);
-  layout.buildings.filter((b) => Math.abs(b.x) < 25 && Math.abs(b.z) < 25).forEach(newYork.dress);
+  buildArcadeDistrict(scene, layout.buildings);
   let onDeck = false;
 
   const garage = createGarage();
@@ -232,11 +233,11 @@ export function createGame(scene, camera, input, hud) {
     if (driving) {
       stepCar(driving, { throttle: input.forward, steer: input.side, brake: input.space }, dt, collision, circles);
       driving.model.place(driving, { dt, steer: input.side, brake: input.space });
-      crowd.update(dt, null, [...circles, ...carCircles(driving)]);
+      crowd.update(dt, null, [...circles, ...carCircles(driving)], driving);
       follow.followHeading(driving.yaw, driving.speed, dt);
       follow.update(driving, 1.8, 9, dt);
     } else {
-      crowd.update(dt, onDeck ? null : walker, circles);
+      crowd.update(dt, onDeck ? null : walker, circles, walker);
       const movers = onDeck ? [] : [...circles, ...crowd.people];
       stepWalker(
         walker,
@@ -261,7 +262,7 @@ export function createGame(scene, camera, input, hud) {
       walkSpeed: walker.speed,
       grounded: walker.grounded,
     });
-    trafficLooks.update();
+    trafficLooks.update(driving ?? walker);
     treeDetail.update(driving ?? walker);
     sky.update(dt, camera, driving ?? walker);
     hud.update({

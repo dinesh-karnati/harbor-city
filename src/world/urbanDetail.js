@@ -31,10 +31,11 @@ export function buildUrbanDetail(scene, layout) {
     // Local storefronts vary between fabric shops, stone entries, and offices.
     const z=b.z-b.d/2-0.14;
     const x=b.x;
-    if (i%5===0 || i%5===2) {
+    const authoredCorner = Math.abs(b.x) < 25 && Math.abs(b.z) < 25;
+    if (!authoredCorner && (i%5===0 || i%5===2)) {
       awnings.push({x,y:3.0,z:z-0.37,sx:Math.min(5.8,b.w*0.43),sy:0.16,sz:0.84,color:[0x7b2d26,0x334d4d,0xb59155,0x394354][i%4]});
       signs.push({x,y:3.52,z:z-0.04,sx:4.5,sy:0.66,ry:Math.PI,name:i%NAME.length});
-    } else if (i%5===1) {
+    } else if (!authoredCorner && i%5===1) {
       for (const d of [-2.15,2.15]) columns.push({x:x+d,y:1.67,z,sx:0.24,sy:3.03,sz:0.20});
       signs.push({x,y:3.50,z:z-0.04,sx:3.8,sy:0.56,ry:Math.PI,name:i%NAME.length});
     }

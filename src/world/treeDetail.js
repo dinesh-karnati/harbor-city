@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { loadStreetAsset } from '../core/streetAssets.js';
+import { selectRenderEntries, TREE_BUDGET } from '../core/renderBudget.js';
 
-const NEAR_RADIUS = 52;
-const MAX_NEAR = 64;
-// Detailed tree mesh around the player, cheap crowns in the distance.
-// Keep collision and layout unchanged and preserve a hard upper GPU budget.
+// Detailed trees within a bounded radius, compact cheap crowns further away.
+// Keep every collider/layout entry; only draw instance matrices near focus.
 export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
   const parts = [];
   const farTrunks = trees.map((_, i) => {
@@ -13,14 +12,17 @@ export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
     return m;
   });
   const farCrowns = Array.from({ length: crownBatch.count }, (_, i) => {
-    const m = new THREE.Matrix4();
-    crownBatch.getMatrixAt(i, m);
-    return m;
+    const matrix = new THREE.Matrix4(), color = new THREE.Color();
+    crownBatch.getMatrixAt(i, matrix);
+    if (crownBatch.instanceColor) crownBatch.getColorAt(i, color);
+    return {matrix,color};
   });
-  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  trunkBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  crownBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trunkBatch.frustumCulled = crownBatch.frustumCulled = false;
   const dummy = new THREE.Object3D();
   const matrix = new THREE.Matrix4();
-  let lastX = Infinity, lastZ = Infinity, near = [];
+  let lastX = Infinity, lastZ = Infinity;
   loadStreetAsset('plane-tree').then(({scene: model}) => {
     model.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(model);
@@ -30,7 +32,7 @@ export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
       .multiply(new THREE.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
     model.traverse(object => {
       if (!object.isMesh) return;
-      const mesh = new THREE.InstancedMesh(object.geometry, object.material, MAX_NEAR);
+      const mesh = new THREE.InstancedMesh(object.geometry, object.material, TREE_BUDGET.nearLimit);
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.castShadow = true;
@@ -44,20 +46,22 @@ export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
     if (Number.isFinite(x)) update({x,z});
   }).catch(error => console.warn('Tree detail unavailable; preserving the distant geometry.', error));
   function update(target) {
+    // Repack only when travelling a few meters, not on every frame.
     if (Math.hypot(target.x - lastX, target.z - lastZ) < 6) return;
     lastX = target.x; lastZ = target.z;
-    if (!parts.length) return;
-    for (const i of near) {
-      trunkBatch.setMatrixAt(i, farTrunks[i]);
-      for (let j = 0; j < 3; j++) crownBatch.setMatrixAt(i * 3 + j, farCrowns[i * 3 + j]);
+    const {near,far} = selectRenderEntries(trees,target,TREE_BUDGET);
+    const fallback = parts.length ? far : [...near,...far];
+    trunkBatch.count = crownBatch.count = 0;
+    for (const i of fallback) {
+      trunkBatch.setMatrixAt(trunkBatch.count++,farTrunks[i]);
+      for (let j=0;j<3;j++) {
+        const {matrix,color} = farCrowns[i*3+j], slot=crownBatch.count++;
+        crownBatch.setMatrixAt(slot,matrix);
+        if (crownBatch.instanceColor) crownBatch.setColorAt(slot,color);
+      }
     }
-    near = trees.map((t, i) => ({i, distance: Math.hypot(t.x - target.x, t.z - target.z)}))
-      .filter(t => t.distance < NEAR_RADIUS)
-      .sort((a,b) => a.distance-b.distance).slice(0, MAX_NEAR).map(t=>t.i);
     for (let n = 0; n < near.length; n++) {
       const i = near[n], t = trees[i];
-      trunkBatch.setMatrixAt(i, hidden);
-      for (let j = 0; j < 3; j++) crownBatch.setMatrixAt(i * 3 + j, hidden);
       dummy.position.set(t.x, 0.15, t.z);
       dummy.rotation.set(0, i * 2.39996, 0);
       dummy.scale.set(t.s * 0.9, t.s * (0.93 + (i % 5) * 0.075), t.s * 0.9);
@@ -67,6 +71,7 @@ export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
     for (const {mesh} of parts) { mesh.count = near.length; mesh.instanceMatrix.needsUpdate = true; }
     trunkBatch.instanceMatrix.needsUpdate = true;
     crownBatch.instanceMatrix.needsUpdate = true;
+    if(crownBatch.instanceColor) crownBatch.instanceColor.needsUpdate=true;
   }
   return { update };
 }

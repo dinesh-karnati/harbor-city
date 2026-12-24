@@ -5,6 +5,7 @@ import { geo, mat } from '../core/materials.js';
 import { makeRandom } from '../world/layout.js';
 import { walkPoint, LOOP } from './walkPath.js';
 import { createCrowdPoses } from './crowdPoses.js';
+import { selectRenderEntries, PEDESTRIAN_BUDGET } from '../core/renderBudget.js';
 
 const SHIRTS = [0xe4572e, 0x17bebb, 0xffc914, 0x76b041, 0x8e7dbe, 0xf2f2f2, 0x2e4057];
 
@@ -25,7 +26,8 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
     const mesh = new THREE.InstancedMesh(geo.box, material, total);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    mesh.castShadow = true;
+    mesh.count = 0;
+    mesh.castShadow = false;
     scene.add(mesh);
     return mesh;
   };
@@ -33,13 +35,12 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
   const heads = make(mat.skin, count);
   const legs = make(mat.jeans, count * 2);
   const color = new THREE.Color();
-  people.forEach((_, n) => torsos.setColorAt(n, color.setHex(SHIRTS[n % SHIRTS.length])));
 
   let poseCrowd;
+  let lastFocus = { x:0, z:0 };
   createCrowdPoses(scene, people).then(result => {
     poseCrowd = result;
-    for (const mesh of [torsos, heads, legs]) mesh.visible = false;
-    poseCrowd.update();
+    updateVisuals(lastFocus);
   }).catch(error => console.warn('Crowd models unavailable; keeping original pedestrians.', error));
   const dummy = new THREE.Object3D();
   const put = (mesh, n, x, y, z, yaw, sx, sy, sz, swing = 0) => {
@@ -50,9 +51,40 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
     mesh.setMatrixAt(n, dummy.matrix);
   };
 
+  function updateVisuals(focus) {
+    lastFocus = focus ?? lastFocus;
+    const { near, far } = selectRenderEntries(people, lastFocus, PEDESTRIAN_BUDGET);
+    poseCrowd?.update(near);
+    // The cheaper original silhouettes remain as the mid-distance LOD.
+    // No dead zero-scale instances: the renderer sees only compact counts.
+    const visible = poseCrowd ? far : [...near,...far];
+    torsos.count = heads.count = legs.count = 0;
+    for (const n of visible) {
+      const p = people[n];
+      const { x, z, yaw } = p;
+      const swing = p.waiting ? 0 : Math.sin(p.phase) * 0.5;
+      const y = CURB_HEIGHT;
+      torsos.setColorAt(torsos.count,color.setHex(SHIRTS[n % SHIRTS.length]));
+      put(torsos, torsos.count++, x, y + 1.15, z, yaw, 0.5, 0.65, 0.3);
+      put(heads, heads.count++, x, y + 1.65, z, yaw, 0.3, 0.3, 0.3);
+      for (let side = 0; side < 2; side++) {
+        const offset = side ? 0.13 : -0.13;
+        const angle = side ? swing : -swing;
+        const forward = -Math.sin(angle) * 0.42;
+        put(legs, legs.count++,
+          x + Math.cos(yaw) * offset + Math.sin(yaw) * forward,
+          y + 0.84 - Math.cos(angle) * 0.42,
+          z - Math.sin(yaw) * offset + Math.cos(yaw) * forward,
+          yaw, 0.18, 0.84, 0.2, angle);
+      }
+    }
+    for (const mesh of [torsos, heads, legs]) mesh.instanceMatrix.needsUpdate = true;
+    if (torsos.instanceColor) torsos.instanceColor.needsUpdate=true;
+  }
+
   return {
     people,
-    update(dt, player, carCircles) {
+    update(dt, player, carCircles, focus = player) {
       people.forEach((p, n) => {
         if (p.down > 0) {
           p.down -= dt;
@@ -94,29 +126,8 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
         const yaw = spot.yaw + (p.dir < 0 ? Math.PI : 0);
         p.yaw = yaw;
         p.waiting = waiting;
-        if (poseCrowd) return;
-        const swing = waiting ? 0 : Math.sin(p.phase) * 0.5;
-        const y = CURB_HEIGHT;
-        put(torsos, n, x, y + 1.15, z, yaw, 0.5, 0.65, 0.3);
-        put(heads, n, x, y + 1.65, z, yaw, 0.3, 0.3, 0.3);
-        for (let side = 0; side < 2; side++) {
-          const offset = side ? 0.13 : -0.13;
-          const angle = side ? swing : -swing;
-          // Swing each leg about the hip.
-          const forward = -Math.sin(angle) * 0.42;
-          put(
-            legs, n * 2 + side,
-            x + Math.cos(yaw) * offset + Math.sin(yaw) * forward,
-            y + 0.84 - Math.cos(angle) * 0.42,
-            z - Math.sin(yaw) * offset + Math.cos(yaw) * forward,
-            yaw, 0.18, 0.84, 0.2, angle,
-          );
-        }
       });
-      if (poseCrowd) { poseCrowd.update(); return; }
-      torsos.instanceMatrix.needsUpdate = true;
-      heads.instanceMatrix.needsUpdate = true;
-      legs.instanceMatrix.needsUpdate = true;
+      updateVisuals(focus);
     },
   };
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { texture } from './textures.js';
 import { FACADE_STYLES } from '../world/facadeGrid.js';
+import { compactStaticInstances } from './renderBudget.js';
 
 const lambert = (color) => new THREE.MeshLambertMaterial({ color });
 const basic = (color) => new THREE.MeshBasicMaterial({ color });
@@ -122,7 +123,7 @@ export function createFacadeMaterial(index) {
 }
 
 /** Instanced mesh from a list of {x, y, z, sx, sy, sz, ry, color}. */
-export function instances(geometry, material, list, { cast = false, receive = false } = {}) {
+export function instances(geometry, material, list, { cast = false, receive = false, radius = 0 } = {}) {
   const mesh = new THREE.InstancedMesh(geometry, material, list.length);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
@@ -137,5 +138,25 @@ export function instances(geometry, material, list, { cast = false, receive = fa
   mesh.castShadow = cast;
   mesh.receiveShadow = receive;
   mesh.computeBoundingSphere();
+  if (radius > 0) {
+    // Capture the complete static data once, then repack only surviving
+    // nearby instances. Never zero-scale objects (that still submits every
+    // triangle). Only use for simple repeated fine detail, not atlas meshes
+    // or building silhouettes that must remain visible over the whole city.
+    const matrices = mesh.instanceMatrix.array.slice();
+    const colors = mesh.instanceColor?.array.slice();
+    let lastX = Infinity, lastZ = Infinity;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.userData.updateRenderBudget = focus => {
+      if (Math.hypot(focus.x-lastX, focus.z-lastZ) < 8) return;
+      lastX=focus.x; lastZ=focus.z;
+      mesh.count = compactStaticInstances(list,focus,radius,matrices,mesh.instanceMatrix.array,
+        colors,mesh.instanceColor?.array);
+      mesh.instanceMatrix.needsUpdate=true;
+      if (colors) mesh.instanceColor.needsUpdate=true;
+    };
+  }
   return mesh;
 }

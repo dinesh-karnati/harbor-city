@@ -34,9 +34,9 @@ export function createTrafficLights(scene, collision) {
       }
     }
   }
-  scene.add(instances(geo.pole, mat.metal, poles, { cast: true }));
-  scene.add(instances(geo.box, mat.metal, heads));
-  const lamps = instances(geo.sphere, mat.signal, bulbs);
+  scene.add(instances(geo.pole, mat.metal, poles, { cast: true, radius: 175 }));
+  scene.add(instances(geo.box, mat.metal, heads, {radius:175}));
+  const lamps = instances(new THREE.SphereGeometry(.5,6,4), mat.signal, bulbs);
   scene.add(lamps);
 
   const color = new THREE.Color();

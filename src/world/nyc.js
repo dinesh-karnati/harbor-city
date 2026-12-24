@@ -57,27 +57,6 @@ const windows = (wall, lit) => canvasTexture(128, 128, (ctx) => {
   }
 });
 
-function words(text, sub, from, to) {
-  return canvasTexture(256, 384, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, from);
-    g.addColorStop(1, to);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,.16)';
-    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 2);
-    ctx.fillStyle = '#fff';
-    ctx.textAlign = 'center';
-    // Twice, so the lower copy is readable from the street.
-    for (const at of [0.22, 0.78]) {
-      ctx.font = '900 54px system-ui,sans-serif';
-      ctx.fillText(text, w / 2, h * at, w - 24);
-      ctx.font = '600 24px system-ui,sans-serif';
-      ctx.fillText(sub, w / 2, h * at + 40, w - 24);
-    }
-  });
-}
-
 export function createNewYork(scene) {
   const add = (geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -159,33 +138,6 @@ export function createNewYork(scene) {
     add(new THREE.RingGeometry(1, 1.3, 32).rotateX(-Math.PI / 2), glow(0x6ff3ff), lift.x, lift.y, lift.z);
   }
 
-  // Times Square: screens on the four corners of the central crossing.
-  const ads = [
-    words('NOVA COLA', 'taste tomorrow', '#ff2d75', '#7a1fff'),
-    words('ORBITAL', 'flights to Mars daily', '#00c2ff', '#1433ff'),
-    words('TIMES SQUARE', 'NEW YORK', '#ff8a00', '#e52e71'),
-    words('KAIRO', 'wear the future', '#00e0a4', '#0061a8'),
-  ];
-  const screens = [];
-  const screen = (map, width, height, px, py, pz, turn) => {
-    const own = map.clone();
-    screens.push(own);
-    add(new THREE.PlaneGeometry(width, height), basic({ map: own, toneMapped: false }), px, py, pz).rotation.y = turn;
-  };
-  function dress(building, n) {
-    const sx = -Math.sign(building.x);
-    const sz = -Math.sign(building.z);
-    const fx = building.x + sx * (building.w / 2 + 0.2);
-    const fz = building.z + sz * (building.d / 2 + 0.2);
-    const h = building.h - 9;
-    screen(ads[n % 4], building.d * 0.86, h, fx, 6 + h / 2, building.z, sx * Math.PI / 2);
-    screen(ads[(n + 2) % 4], building.w * 0.86, h, building.x, 6 + h / 2, fz, sz > 0 ? 0 : Math.PI);
-    add(box(0.3, 0.3, building.d), glow(0x6ff3ff), fx, 5.4, building.z);
-  }
-
-  const ring = add(new THREE.TorusGeometry(7, 0.18, 8, 64), glow(0x7df9ff), 0, 17, 0);
-  ring.rotation.x = Math.PI / 2;
-
   // New Jersey across the water, outside the fog so it stays visible.
   const shore = SHORE_LIMIT + 190;
   add(box(900, 2, 130), basic({ color: 0x4a4553, fog: false }), 0, 0, shore + 65);
@@ -219,12 +171,8 @@ export function createNewYork(scene) {
 
   let time = 0;
   return {
-    dress,
     update(dt) {
       time += dt;
-      screens.forEach((map, i) => { map.offset.y = Math.floor(time / 4 + i) % 2 ? 0 : (time * 0.12) % 1; });
-      ring.rotation.z = time * 0.4;
-      ring.position.y = 17 + Math.sin(time) * 0.6;
       for (let i = 0; i < count; i++) {
         const way = i % 2 ? 1 : -1;
         const along = ((time * (14 + (i % 4) * 4) + i * 71) % 500 - 250) * way;

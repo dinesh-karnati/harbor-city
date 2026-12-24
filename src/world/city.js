@@ -75,9 +75,9 @@ export function buildCity(scene, layout) {
       }
     }
   }
-  scene.add(instances(geo.flat, mat.paint, dashes, { receive: true }));
-  scene.add(instances(geo.flat, mat.centre, centres, { receive: true }));
-  scene.add(instances(geo.flat, mat.paint, [...zebra, ...edges, ...stopBars], { receive: true }));
+  scene.add(instances(geo.flat, mat.paint, dashes, { receive: true, radius: 210 }));
+  scene.add(instances(geo.flat, mat.centre, centres, { receive: true, radius: 210 }));
+  scene.add(instances(geo.flat, mat.paint, [...zebra, ...edges, ...stopBars], { receive: true, radius: 210 }));
 
   // Keep the original collision boxes and parcels. Each of the four facade
   // materials is drawn as one batch, with world-space texture coordinates.
@@ -135,10 +135,10 @@ export function buildCity(scene, layout) {
 
   // Street lights: pole, arm, glowing head, and a painted light pool instead of a real light.
   const out = (l, d) => ({ x: l.x + Math.sin(l.yaw) * d, z: l.z + Math.cos(l.yaw) * d });
-  scene.add(instances(geo.pole, mat.metal, layout.lamps.map((l) => ({ x: l.x, z: l.z, sy: 5.5 })), { cast: true }));
-  scene.add(instances(geo.box, mat.metal, layout.lamps.map((l) => ({ ...out(l, 0.6), y: 5.5, sx: 0.1, sy: 0.1, sz: 1.3, ry: l.yaw }))));
-  scene.add(instances(geo.box, mat.lampGlow, layout.lamps.map((l) => ({ ...out(l, 1.2), y: 5.4, sx: 0.35, sy: 0.18, sz: 0.6, ry: l.yaw }))));
-  scene.add(instances(geo.flat, mat.pool, layout.lamps.map((l) => ({ ...out(l, 1.8), y: 0.18, sx: 8, sz: 8 }))));
+  scene.add(instances(geo.pole, mat.metal, layout.lamps.map((l) => ({ x: l.x, z: l.z, sy: 5.5 })), { cast: true, radius: 150 }));
+  scene.add(instances(geo.box, mat.metal, layout.lamps.map((l) => ({ ...out(l, 0.6), y: 5.5, sx: 0.1, sy: 0.1, sz: 1.3, ry: l.yaw })), { radius: 150 }));
+  scene.add(instances(geo.box, mat.lampGlow, layout.lamps.map((l) => ({ ...out(l, 1.2), y: 5.4, sx: 0.35, sy: 0.18, sz: 0.6, ry: l.yaw })), { radius: 150 }));
+  scene.add(instances(geo.flat, mat.pool, layout.lamps.map((l) => ({ ...out(l, 1.8), y: 0.18, sx: 8, sz: 8 })), { radius: 120 }));
   buildStreetProps(scene, layout);
   buildUrbanDetail(scene, layout);
 
@@ -174,9 +174,9 @@ function buildStreetProps(scene, layout) {
     signBoards.push({ x, z, y: 3.05, sx: 2.20, sy: 0.36, sz: 0.08, ry: Math.PI / 2, name: avenue });
     signBoards.push({ x, z, y: 2.65, sx: 2.20, sy: 0.34, sz: 0.08, ry: 0, name: street });
   }
-  scene.add(instances(geo.pillar, mat.planter, treePits, { receive: true }));
-  scene.add(instances(geo.box, mat.wood, seats, { receive: true }));
-  scene.add(instances(geo.pillar, mat.metal, [...supports, ...bins, ...lids], { receive: true }));
+  scene.add(instances(geo.pillar, mat.planter, treePits, { receive: true, radius: 150 }));
+  scene.add(instances(geo.box, mat.wood, seats, { receive: true, radius: 150 }));
+  scene.add(instances(geo.pillar, mat.metal, [...supports, ...bins, ...lids], { receive: true, radius: 150 }));
   scene.add(instances(geo.pole, mat.metal, posts));
   scene.add(instances(geo.box, mat.sign, signBoards));
 
