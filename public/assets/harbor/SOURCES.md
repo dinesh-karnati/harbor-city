@@ -165,3 +165,7 @@ The market shares the already credited CC0 street-life rigs, and adds:
 The assets were downloaded from the exact versioned publisher paths and
 checked against the publisher's [catalog](https://tevy.dev/models.json).
 No commercial game models, music or third-party superhero likenesses are used.
+
+Sentinel support robots and the revised fictional energy-prop housings are
+original procedural geometry, MIT; no commercial superhero suits or
+real-world branded firearms are modeled.

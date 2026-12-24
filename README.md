@@ -79,3 +79,13 @@ Original source code: MIT. See [LICENSE](LICENSE). Third-party visual assets hav
 
 Flight, steps, rooftops, ceilings and tethers use altitude-aware game collision.
 These are original fictional superpowers, not Marvel or DC characters.
+
+**Sentinel support:** Press B to summon three original hovering robot companions.
+They follow on the ground or in flight, spend limited energy defending against
+hostile security drones and can absorb incoming hits. Press B again to recall
+them. In powered movement, Click/F fires a fictional energy pulse at hostile
+drones; the ground game's original manual sci-fi combat still uses Q and F.
+
+Press **H** to start a fictional drone-training encounter without attacking
+city pedestrians. Performance mode uses smaller visual-only street-detail
+budgets; collision and the complete simulation stay unchanged.

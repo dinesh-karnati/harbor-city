@@ -36,6 +36,7 @@ renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 0.10);
   game.sound.setPaused(hud.paused);
+  game.setQuality(visuals.quality);
   if (!hud.paused) game.update(dt);
   hud.setFps(visuals.render(now, !hud.paused),visuals.quality);
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
@@ -43,6 +44,7 @@ renderer.setAnimationLoop((now) => {
   renderer.domElement.dataset.traversal = game.driving() ? 'vehicle' : game.walker.mode;
   renderer.domElement.dataset.altitude = game.walker.y.toFixed(2);
   renderer.domElement.dataset.playerPosition = [game.walker.x,game.walker.z].map(v=>v.toFixed(2)).join(',');
+  renderer.domElement.dataset.companions = String(game.squad.state.units.length);
   renderer.domElement.dataset.marketActors = game.market.rigReady ? String(game.market.people.length) : 'loading';
   renderer.domElement.dataset.skyGate = String(game.skyTrial.state.index);
   renderer.domElement.dataset.character = game.playerModel.root.userData.characterKey ?? 'loading';

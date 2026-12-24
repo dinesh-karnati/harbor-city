@@ -178,14 +178,15 @@ export function instances(geometry, material, list, { cast = false, receive = fa
     // or building silhouettes that must remain visible over the whole city.
     const matrices = mesh.instanceMatrix.array.slice();
     const colors = mesh.instanceColor?.array.slice();
-    let lastX = Infinity, lastZ = Infinity;
+    let lastX = Infinity, lastZ = Infinity, lastRadius=0;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    mesh.userData.updateRenderBudget = focus => {
-      if (Math.hypot(focus.x-lastX, focus.z-lastZ) < 8) return;
-      lastX=focus.x; lastZ=focus.z;
-      mesh.count = compactStaticInstances(list,focus,radius,matrices,mesh.instanceMatrix.array,
+    mesh.userData.updateRenderBudget = (focus, quality) => {
+      const activeRadius = quality==='performance'||quality==='minimum' ? radius*.68 : radius;
+      if (lastRadius===activeRadius&&Math.hypot(focus.x-lastX, focus.z-lastZ) < 8) return;
+      lastX=focus.x; lastZ=focus.z;lastRadius=activeRadius;
+      mesh.count = compactStaticInstances(list,focus,activeRadius,matrices,mesh.instanceMatrix.array,
         colors,mesh.instanceColor?.array);
       mesh.instanceMatrix.needsUpdate=true;
       if (colors) mesh.instanceColor.needsUpdate=true;

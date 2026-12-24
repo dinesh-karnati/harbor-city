@@ -1,5 +1,6 @@
 // Guns, arm aiming, tracers, drones, crosshair and health bar.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { WEAPONS } from '../player/combat.js';
 
 const glow = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
@@ -14,7 +15,15 @@ function part(group, material, sx, sy, sz, x, y, z) {
 function buildGun(kind) {
   const metal = new THREE.MeshStandardMaterial({ color: 0x2a2f38, metalness: 0.7, roughness: 0.35 });
   const light = glow(kind === 'rifle' ? 0x7df9ff : 0xff5ad1);
-  const gun = new THREE.Group(); // barrel points along +z, grip at the origin
+  const gun = new THREE.Group(); // fictional sci-fi prop, not a replica firearm
+  const armor = new THREE.MeshStandardMaterial({color:0x435267,metalness:.68,roughness:.36});
+  const inset = new THREE.MeshStandardMaterial({color:0x0f1926,metalness:.3,roughness:.65});
+  const shell=(m,sx,sy,sz,x,y,z)=>{const model=new THREE.Mesh(new RoundedBoxGeometry(sx,sy,sz,2,Math.min(sx,sy,sz)*.23),m);model.position.set(x,y,z);gun.add(model);};
+  shell(inset,.072,.105,.10,0,-.03,.015);
+  shell(armor,kind==='rifle'?.11:.093,.105,kind==='rifle'?.48:.22,0,.065,kind==='rifle'?.17:.09);
+  shell(inset,.06,.044,kind==='rifle'?.44:.18,0,.12,kind==='rifle'?.22:.11);
+  for(const x of [-1,1]){shell(armor,.028,.065,kind==='rifle'?.16:.085,x*.039,.044,.15);shell(light,.015,.015,.055,x*.057,.07,.16);}
+  const emitter=new THREE.Mesh(new THREE.TorusGeometry(.03,.009,8,16),light);emitter.position.set(0,.064,kind==='rifle'?.74:.25);gun.add(emitter);
   part(gun, metal, 0.05, 0.14, 0.07, 0, -0.04, 0);
   if (kind === 'pistol') {
     part(gun, metal, 0.06, 0.08, 0.28, 0, 0.05, 0.09);
@@ -77,12 +86,13 @@ export function createCombatView(scene) {
   const flash = css(document.createElement('div'), 'position:fixed;inset:0;background:#f02;opacity:0;pointer-events:none');
   const menu = document.querySelector('.menu');
   for (const node of [flash, cross, panel]) document.body.insertBefore(node, menu);
-  let pain = 0;
+  let pain = 0, hitMarker = 0;
 
   return {
     tracer,
     impact(point) { spark.position.copy(point); spark.visible = true; sparkLife = 0.08; },
     pain() { pain = 0.35; },
+    markHit() { hitMarker=.20; },
     /** Raises the arms, puts the gun in the right hand and returns the muzzle position. */
     pose(root, weapon, aim) {
       for (const [kind, gun] of Object.entries(guns)) gun.visible = kind === weapon && root.visible;
@@ -111,7 +121,7 @@ export function createCombatView(scene) {
       gun.lookAt(gun.position.clone().add(aim));
       return gun.position.clone().addScaledVector(aim, weapon === 'rifle' ? 0.75 : 0.25);
     },
-    update(dt, { arsenal, health, drones, onFoot }) {
+    update(dt, { arsenal, health, drones, onFoot, powerMode=false }) {
       for (let i = tracers.length - 1; i >= 0; i--) {
         const t = tracers[i];
         t.life -= dt;
@@ -132,8 +142,9 @@ export function createCombatView(scene) {
       pain = Math.max(0, pain - dt);
       flash.style.opacity = String(pain * 0.8);
       const w = arsenal.weapon;
-      cross.hidden = !w || !onFoot;
-      const gunText = !w ? 'Q: draw a weapon'
+      cross.hidden = (!w || !onFoot) && !powerMode;
+      hitMarker=Math.max(0,hitMarker-dt);cross.textContent=hitMarker>0?'✧':'+';cross.classList.toggle('combat-hit',hitMarker>0);
+      const gunText = powerMode ? 'F · Energy pulse (hostile drones)' : !w ? 'Q: draw a weapon'
         : `${WEAPONS[w].name}  ${arsenal.reloading ? 'reloading' : `${arsenal.ammo[w]} / ${WEAPONS[w].size}`}\nClick or F: fire · R: reload · Q: switch`;
       const text = `Health ${Math.ceil(health)}\n${gunText}`;
       if (panel.textContent !== text) panel.textContent = text;

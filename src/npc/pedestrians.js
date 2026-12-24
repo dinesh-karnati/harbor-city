@@ -5,7 +5,7 @@ import { geo, mat } from '../core/materials.js';
 import { makeRandom } from '../world/layout.js';
 import { walkPoint, LOOP } from './walkPath.js';
 import { createCrowdPoses } from './crowdPoses.js';
-import { selectRenderEntries, PEDESTRIAN_BUDGET } from '../core/renderBudget.js';
+import { selectRenderEntries, PEDESTRIAN_BUDGET, FAST_PEDESTRIAN_BUDGET } from '../core/renderBudget.js';
 
 const SHIRTS = [0xe4572e, 0x17bebb, 0xffc914, 0x76b041, 0x8e7dbe, 0xf2f2f2, 0x2e4057];
 
@@ -37,7 +37,7 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
   const color = new THREE.Color();
 
   let poseCrowd;
-  let lastFocus = { x:0, z:0 };
+  let lastFocus = { x:0, z:0 }, activeBudget=PEDESTRIAN_BUDGET;
   createCrowdPoses(scene, people).then(result => {
     poseCrowd = result;
     updateVisuals(lastFocus);
@@ -51,9 +51,10 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
     mesh.setMatrixAt(n, dummy.matrix);
   };
 
-  function updateVisuals(focus) {
+  function updateVisuals(focus,budget=activeBudget) {
+    activeBudget=budget;
     lastFocus = focus ?? lastFocus;
-    const { near, far } = selectRenderEntries(people, lastFocus, PEDESTRIAN_BUDGET);
+    const { near, far } = selectRenderEntries(people, lastFocus, lastFocus.y>20?FAST_PEDESTRIAN_BUDGET:budget);
     poseCrowd?.update(near);
     // The cheaper original silhouettes remain as the mid-distance LOD.
     // No dead zero-scale instances: the renderer sees only compact counts.
@@ -84,7 +85,7 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
 
   return {
     people,
-    update(dt, player, carCircles, focus = player) {
+    update(dt, player, carCircles, focus = player, budget=activeBudget) {
       people.forEach((p, n) => {
         if (p.down > 0) {
           p.down -= dt;
@@ -127,7 +128,7 @@ export function createPedestrians(scene, blocks, collision, count = 90) {
         p.yaw = yaw;
         p.waiting = waiting;
       });
-      updateVisuals(focus);
+      updateVisuals(focus,budget);
     },
   };
 }

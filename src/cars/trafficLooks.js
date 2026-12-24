@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadStreetAsset } from '../core/streetAssets.js';
-import { selectRenderEntries, TRAFFIC_BUDGET } from '../core/renderBudget.js';
+import { selectRenderEntries, TRAFFIC_BUDGET, FAST_TRAFFIC_BUDGET } from '../core/renderBudget.js';
 import { createRollState, rollWheels, TRAFFIC_WHEEL_RADIUS } from './trafficWheels.js';
 import { geo, mat } from '../core/materials.js';
 export const TRAFFIC_MODELS = ['family-sedan', 'hatchback', 'suv', 'classic-coupe'];
@@ -17,6 +17,7 @@ const SHAPES = [
 ];
 export function createTrafficLooks(scene, cars) {
   let fleets = [];
+  let activeBudget=TRAFFIC_BUDGET;
   let target = cars[0] ?? {x:0,z:0};
   const world = new THREE.Matrix4();
   const color = new THREE.Color();
@@ -126,9 +127,9 @@ export function createTrafficLooks(scene, cars) {
     update(target);
   }).catch(error => console.warn('Varied traffic models unavailable; keeping shared originals.', error));
 
-  function update(focus = target) {
-    target = focus;
-    const selection = selectRenderEntries(cars.slice(1),target,TRAFFIC_BUDGET);
+  function update(focus = target, budget=activeBudget) {
+    target = focus;activeBudget=budget;
+    const selection = selectRenderEntries(cars.slice(1),target,focus.y>25?FAST_TRAFFIC_BUDGET:budget);
     const near = selection.near.map(i=>i+1), far = selection.far.map(i=>i+1);
     const visible = [...near,...far];
     if (cars[0] && Math.hypot(cars[0].x-focus.x,cars[0].z-focus.z)<TRAFFIC_BUDGET.farRadius) visible.unshift(0);

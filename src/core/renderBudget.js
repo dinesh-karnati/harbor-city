@@ -44,3 +44,9 @@ export function compactStaticInstances(items, focus, radius, matrices, outputMat
   }
   return count;
 }
+
+// A stricter visual-only budget for low-power devices and aerial views.
+export const FAST_TRAFFIC_BUDGET = Object.freeze({nearRadius:28,nearLimit:3,farRadius:125,farLimit:17});
+export const FAST_PEDESTRIAN_BUDGET = Object.freeze({nearRadius:28,nearLimit:7,farRadius:90,farLimit:15});
+export const FAST_TREE_BUDGET = Object.freeze({nearRadius:22,nearLimit:3,farRadius:150,farLimit:85});
+export function isLowRenderQuality(quality){return quality==='performance'||quality==='minimum';}

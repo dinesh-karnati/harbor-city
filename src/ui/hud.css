@@ -60,3 +60,6 @@ button:focus-visible { outline:2px solid #aaf6f0;outline-offset:4px; }
 @media(max-width:620px){.power-hud{right:8px;top:62px;max-width:195px;width:auto;padding:8px}.power-mode{font-size:12px}.power-help,.power-track,.market-info{font-size:9px}.combat-panel{top:auto;bottom:130px;right:8px}}
 
 .market-menu-link {margin-left:14px;color:#88ecc2;border-bottom-color:#68bd9d;}
+
+.squad-info{color:#93b8ff;font-size:10px;letter-spacing:.06em;font-weight:800;border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+.combat-hit{color:#7cecff;text-shadow:0 0 8px #74dcff}

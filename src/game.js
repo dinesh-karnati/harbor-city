@@ -9,6 +9,8 @@ import { createWalker, stepWalker } from './player/movement.js';
 import { createTraversalSpace } from './player/traversalSpace.js';
 import { resetTraversal, stepTraversal, powered } from './player/traversal.js';
 import { createPowerEffects } from './player/powerEffects.js';
+import { createCompanions } from './player/companions.js';
+import { createCompanionView } from './player/companionView.js';
 import { createMarketLayout } from './world/marketLayout.js';
 import { buildMarket } from './world/market.js';
 import { createSkyCourse, createSkyTrial } from './world/skyTrial.js';
@@ -29,6 +31,7 @@ import { createCombatView } from './ui/combatView.js';
 import { createDelivery, deliveryPoints } from './world/delivery.js';
 import { createMissionView } from './ui/missionView.js';
 import { createSound } from './core/sound.js';
+import { TRAFFIC_BUDGET,PEDESTRIAN_BUDGET,TREE_BUDGET,FAST_TRAFFIC_BUDGET,FAST_PEDESTRIAN_BUDGET,FAST_TREE_BUDGET,isLowRenderQuality } from './core/renderBudget.js';
 
 const TRAFFIC = 18;
 
@@ -59,9 +62,13 @@ export function createGame(scene, camera, input, hud) {
   buildArcadeDistrict(scene, layout.buildings);
   const market = buildMarket(scene, marketLayout);
   const powers = createPowerEffects(scene);
+  const squad = createCompanions();
+  const squadView = createCompanionView(scene);
+  let pulseCooldown=0;
   const skyTrial = createSkyTrial(createSkyCourse(layout, marketLayout.center));
   const skyView = createSkyTrialView(scene);
   let onDeck = false;
+  let lowQuality=new URLSearchParams(location.search).get('quality')==='performance';
 
   const garage = createGarage();
   const addCar = (car) => {
@@ -149,7 +156,7 @@ export function createGame(scene, camera, input, hud) {
     Object.assign(walker, resetTraversal(createWalker(spawn.x, spawn.z)), { yaw: spawnYaw });
     walker.y=groundHeight(walker.x,walker.z);
     model.root.visible = true;
-    drones.clear();
+    drones.clear();squad.clear();
     hud.flash('You were knocked out');
   }
 
@@ -168,6 +175,7 @@ export function createGame(scene, camera, input, hud) {
     const end = origin.clone().addScaledVector(dir, hit ? hit.distance : limit);
     combatView.tracer(muzzle, end, arsenal.state.weapon === 'rifle' ? 0x7df9ff : 0xff5ad1);
     combatView.impact(end);
+    if(hit)combatView.markHit();
     sound.shot(arsenal.state.weapon);
     for (const p of crowd.people) if (Math.hypot(p.x - walker.x, p.z - walker.z) < 30) p.flee = 8;
     if (!hit) return;
@@ -186,6 +194,29 @@ export function createGame(scene, camera, input, hud) {
   function updateCombat(dt) {
     arsenal.update(dt);
     vitals.update(dt);
+    pulseCooldown=Math.max(0,pulseCooldown-dt);
+    const hero=driving??walker;
+    if(input.wasPressed('KeyH')){for(let i=0;i<3;i++)drones.raiseAlarm();hud.flash('Drone training encounter');}
+    if(input.wasPressed('KeyB'))hud.flash(squad.toggle(hero)?'Sentinel support deployed':'Sentinels recalled');
+    const defence=squad.update(dt,hero,hero.yaw,(...args)=>traversalSpace.raycast(...args),drones.list);
+    if(defence){
+      defence.target.health-=18;
+      combatView.tracer(new THREE.Vector3(defence.from.x,defence.from.y,defence.from.z),new THREE.Vector3(defence.to.x,defence.to.y,defence.to.z),0x78eaff);
+      combatView.impact(new THREE.Vector3(defence.to.x,defence.to.y,defence.to.z));
+    }
+    if(!driving&&powered(walker)&&input.wasPressed('KeyF')&&pulseCooldown===0){
+      pulseCooldown=.45;
+      camera.updateMatrixWorld();
+      const direction=camera.getWorldDirection(new THREE.Vector3());
+      const start=new THREE.Vector3(walker.x,walker.y+1.35,walker.z);
+      const hand=model.root.getObjectByName('hand_R');if(hand)hand.getWorldPosition(start);
+      const limit=traversalSpace.raycast(start.x,start.y,start.z,direction.x,direction.y,direction.z,50,0);
+      const targets=drones.list.filter(d=>d.x!==null&&d.health>0).map(d=>({x:d.x,z:d.z,y:d.y-.55,height:1.1,r:1,drone:d}));
+      const hit=firstHit(start,direction,targets,limit);
+      const end=start.clone().addScaledVector(direction,hit?hit.distance:limit);
+      combatView.tracer(start,end,0x7beeff);combatView.impact(end);
+      if(hit){hit.target.drone.health-=28;combatView.markHit();hud.flash('Energy pulse hit');}
+    }
     if (input.wasPressed('KeyQ') && !driving && !powered(walker)) {
       const wasHolstered = !arsenal.state.weapon;
       arsenal.cycle();
@@ -221,10 +252,12 @@ export function createGame(scene, camera, input, hud) {
       combatView.tracer(new THREE.Vector3(d.x, d.y, d.z), aim, 0xff3048);
       sound.shot('drone');
       if (!d.hit) continue;
+      if(squad.shieldHit()){hud.flash('Sentinel shield absorbed hit');continue;}
       combatView.pain();
       if (vitals.hurt(7)) { knockOut(); break; }
     }
-    combatView.update(dt, { arsenal: arsenal.state, health: vitals.state.health, drones: drones.list, onFoot: !driving && !powered(walker) });
+    squadView.update(squad.state,hero);
+    combatView.update(dt, { arsenal: arsenal.state, health: vitals.state.health, drones: drones.list, onFoot: !driving && !powered(walker), powerMode: !driving&&powered(walker) });
   }
 
   function update(dt) {
@@ -258,11 +291,11 @@ export function createGame(scene, camera, input, hud) {
     if (driving) {
       for(let elapsed=0;elapsed<dt;){const h=Math.min(1/60,dt-elapsed);stepCar(driving,{throttle:input.forward,steer:input.side,brake:input.space},h,collision,circles);elapsed+=h;}
       driving.model.place(driving, { dt, steer: input.side, brake: input.space });
-      crowd.update(dt, null, [...circles, ...carCircles(driving)], driving);
+      crowd.update(dt, null, [...circles, ...carCircles(driving)], driving,lowQuality?FAST_PEDESTRIAN_BUDGET:PEDESTRIAN_BUDGET);
       follow.followHeading(driving.yaw, driving.speed, dt);
       follow.update(driving, 1.8, 9, dt);
     } else {
-      crowd.update(dt, onDeck || walker.y>2.5 ? null : walker, circles, walker);
+      crowd.update(dt, onDeck || walker.y>2.5 ? null : walker, circles, walker,lowQuality?FAST_PEDESTRIAN_BUDGET:PEDESTRIAN_BUDGET);
       const marketPeople = market.people.map(p=>({x:p.x,z:p.z,r:.32}));
       const movers = onDeck ? [] : [...circles, ...crowd.people, ...marketPeople];
       if(onDeck)stepWalker(walker,{forward:input.forward,side:input.side,sprint:input.sprint,jump:input.wasPressed('Space')},cam().state.yaw,dt,deck,()=>DECK_Y,movers);
@@ -299,8 +332,8 @@ export function createGame(scene, camera, input, hud) {
       walkSpeed: walker.speed,
       grounded: walker.grounded,
     });
-    trafficLooks.update(driving ?? walker);
-    treeDetail.update(driving ?? walker);
+    trafficLooks.update(driving ?? walker,lowQuality?FAST_TRAFFIC_BUDGET:TRAFFIC_BUDGET);
+    treeDetail.update(driving ?? walker,lowQuality?FAST_TREE_BUDGET:TREE_BUDGET);
     sky.update(dt, camera, driving ?? walker);
     hud.update({
       driving: Boolean(driving),
@@ -311,13 +344,15 @@ export function createGame(scene, camera, input, hud) {
       wall:!driving&&!powered(walker)&&Boolean(traversalSpace.wall(walker.x,walker.z,walker.y,walker.yaw)),
       marketDistance:Math.hypot(walker.x-marketLayout.center.x,walker.z-marketLayout.center.z),
       trial:skyTrial.target?.label,gate:skyTrial.state.index,total:skyTrial.total,trialTime:skyTrial.state.time,trialFinished:skyTrial.state.finished,
+      squad:squad.state.active,squadCharge:squad.state.charge,
     });
   }
 
   /** Puts the camera and sky in place before the first frame is played. */
   function prime() {
-    crowd.update(0, walker, []);
-    treeDetail.update(walker);
+    crowd.update(0, walker, [],walker,lowQuality?FAST_PEDESTRIAN_BUDGET:PEDESTRIAN_BUDGET);
+    treeDetail.update(walker,lowQuality?FAST_TREE_BUDGET:TREE_BUDGET);
+    trafficLooks.update(walker,lowQuality?FAST_TRAFFIC_BUDGET:TRAFFIC_BUDGET);
     model.animate(walker, 0);
     follow.update(walker, 1.6, 6, 0);
     lights.update(0);
@@ -327,5 +362,5 @@ export function createGame(scene, camera, input, hud) {
     updateMission(0);
   }
 
-  return { update, prime, sound, walker, garage, follow, crowd, playerModel: model, marketLayout, skyTrial, traversalSpace, market, driving: () => driving };
+  return { update, prime, sound, setQuality(q){lowQuality=isLowRenderQuality(q);}, walker, garage, follow, crowd, playerModel: model, marketLayout, skyTrial, traversalSpace, market, squad, driving: () => driving };
 }

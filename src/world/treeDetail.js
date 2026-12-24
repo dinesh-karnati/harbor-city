@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadStreetAsset } from '../core/streetAssets.js';
-import { selectRenderEntries, TREE_BUDGET } from '../core/renderBudget.js';
+import { selectRenderEntries, TREE_BUDGET, FAST_TREE_BUDGET } from '../core/renderBudget.js';
 
 // Detailed trees within a bounded radius, compact cheap crowns further away.
 // Keep every collider/layout entry; only draw instance matrices near focus.
@@ -22,7 +22,7 @@ export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
   trunkBatch.frustumCulled = crownBatch.frustumCulled = false;
   const dummy = new THREE.Object3D();
   const matrix = new THREE.Matrix4();
-  let lastX = Infinity, lastZ = Infinity;
+  let lastX = Infinity, lastZ = Infinity, activeBudget=TREE_BUDGET, lastBudget=null;
   loadStreetAsset('plane-tree').then(({scene: model}) => {
     model.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(model);
@@ -45,11 +45,14 @@ export function createTreeDetail(scene, trees, trunkBatch, crownBatch) {
     lastX = Infinity;
     if (Number.isFinite(x)) update({x,z});
   }).catch(error => console.warn('Tree detail unavailable; preserving the distant geometry.', error));
-  function update(target) {
+  function update(target,budget=activeBudget) {
+    activeBudget=budget;
+    const use=target.y>25?FAST_TREE_BUDGET:budget;
     // Repack only when travelling a few meters, not on every frame.
-    if (Math.hypot(target.x - lastX, target.z - lastZ) < 6) return;
+    if (lastBudget===use&&Math.hypot(target.x - lastX, target.z - lastZ) < 6) return;
+    lastBudget=use;
     lastX = target.x; lastZ = target.z;
-    const {near,far} = selectRenderEntries(trees,target,TREE_BUDGET);
+    const {near,far} = selectRenderEntries(trees,target,use);
     const fallback = parts.length ? far : [...near,...far];
     trunkBatch.count = crownBatch.count = 0;
     for (const i of fallback) {

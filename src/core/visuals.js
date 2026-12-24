@@ -89,8 +89,8 @@ export function createVisuals(renderer,scene,camera) {
       if(!playing&&!pausedFrameNeeded({dirty,wasPlaying,ready,lastReady,now,lastFrame})){
         sampler.reset();return null;
       }
-      for(const update of staticBudgetUpdates)update(camera.position);
       const q=tiers[tier];
+      for(const update of staticBudgetUpdates)update(camera.position,q.name);
       renderer.info.reset();
       renderer.shadowMap.needsUpdate=q.shadows&&(dirty||!wasPlaying||shadowFrame++%q.shadowInterval===0);
       if(q.post)composer.render();else renderer.render(scene,camera);

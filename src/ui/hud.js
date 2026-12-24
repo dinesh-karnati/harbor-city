@@ -13,9 +13,11 @@ const CONTROLS = [
   ['C + W/S', 'Hold C to climb wall'],
   ['Hold X', 'Energy tether / swing'],
   ['T', 'Reset skyline circuit'],
+  ['B', 'Summon / recall robots'],
+  ['H', 'Drone training encounter'],
   ['E', 'Cars / lifts'],
   ['Q', 'Switch weapon'],
-  ['Click / F', 'Fire'],
+  ['Click / F', 'Fire / air pulse'],
   ['R', 'Reload'],
   ['M', 'Mute sound'],
   ['Esc', 'Pause'],
@@ -96,7 +98,8 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   const powerHelp=el('div','power-help','G · FLIGHT  /  C · CLIMB  /  X · TETHER');
   const powerTrack=el('div','power-track','SKYLINE CIRCUIT');
   const marketInfo=el('div','market-info','NIGHT MARKET');
-  power.append(powerMode,powerHelp,powerTrack,marketInfo);
+  const squadInfo=el('div','squad-info','B · SUMMON SENTINELS');
+  power.append(powerMode,powerHelp,powerTrack,marketInfo,squadInfo);
   const telemetry=el('div','fps');const qualityText=el('span','fps-quality','AUTO'),fps=el('span','fps-reading','— FPS');
   telemetry.append(qualityText,fps);
   document.body.append(prompt,badge,status,telemetry,power,menu);
@@ -121,7 +124,7 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
       if(measured!==null)fps.textContent=`${Math.round(measured)} FPS`;
       if(open&&measured===null)fps.textContent='— FPS';
     },
-    update({driving,speed,canEnter,lift,mode='ground',altitude=0,flightSpeed=0,boosting=false,wall=false,marketDistance=0,trial,gate=0,total=4,trialTime=0,trialFinished=false}){
+    update({driving,speed,canEnter,lift,mode='ground',altitude=0,flightSpeed=0,boosting=false,wall=false,marketDistance=0,trial,gate=0,total=4,trialTime=0,trialFinished=false,squad=false,squadCharge=100}){
       const now=performance.now();
       const text=now<noticeUntil?notice:lift?lift:driving?'E · Exit vehicle':canEnter?'E · Enter vehicle':wall?'Hold C + W · Climb':'';
       if(prompt.textContent!==text)prompt.textContent=text;
@@ -137,6 +140,7 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
       assign(powerHelp,driving?'E · EXIT TO USE POWERS':mode==='flight'?'WASD · STEER | SPACE ↑ | V ↓ | SHIFT BOOST':mode==='climb'?'W/S · CLIMB | SPACE · LEAP':mode==='swing'?'HOLD X · SWING | SPACE · REEL | V · EXTEND':'G · FLY | HOLD C · CLIMB | HOLD X · TETHER');
       assign(powerTrack,trialFinished?`CIRCUIT COMPLETE · ${trialTime.toFixed(1)} s | T RESET`:`SKYLINE ${gate}/${total} · ${trial??'TAKEOFF'}`);
       assign(marketInfo,`NIGHT MARKET ▪ ${Math.round(marketDistance)} m · GREEN MINIMAP MARKER`);
+      assign(squadInfo,squad?`SENTINELS × 3 · ${Math.round(squadCharge)}% SHIELD | B RECALL`:'B · SUMMON SENTINELS | H TRAINING');
     },
   };
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectRenderEntries, compactStaticInstances } from '../src/core/renderBudget.js';
+import { selectRenderEntries, compactStaticInstances, FAST_TRAFFIC_BUDGET,FAST_TREE_BUDGET,FAST_PEDESTRIAN_BUDGET,TRAFFIC_BUDGET,TREE_BUDGET,PEDESTRIAN_BUDGET,isLowRenderQuality } from '../src/core/renderBudget.js';
 const budget = { nearRadius: 10, nearLimit: 2, farRadius: 50, farLimit: 2 };
 test('closest two get detail and the mid-distance budget is compact', () => {
   const items = [{ x: 20, z: 0 }, { x: 8, z: 0 }, { x: 0, z: 4 }, { x: 4, z: 0 }, { x: 55, z: 0 }, { x: 21, z: 0 }];
@@ -25,4 +25,13 @@ test('static packing preserves full transforms and colors when focus moves', () 
   assert.equal(compactStaticInstances(items,{x:100,z:0},20,matrices,dst,colors,dstColors),1);
   assert.deepEqual(dst.slice(0,16),matrices.slice(16,32));
   assert.deepEqual(dstColors.slice(0,3),colors.slice(3,6));
+});
+
+test('performance and aerial budgets reduce rendering without deleting simulated entities',()=>{
+  const people=Array.from({length:120},(_,i)=>({x:i*1.1,z:0}));
+  for(const [full,fast] of [[TRAFFIC_BUDGET,FAST_TRAFFIC_BUDGET],[TREE_BUDGET,FAST_TREE_BUDGET],[PEDESTRIAN_BUDGET,FAST_PEDESTRIAN_BUDGET]]){
+    const f=selectRenderEntries(people,{x:0,z:0},full),n=selectRenderEntries(people,{x:0,z:0},fast);
+    assert.ok(n.near.length<f.near.length);assert.ok(n.near.length+n.far.length<f.near.length+f.far.length);
+  }
+  assert.equal(people.length,120);assert.equal(isLowRenderQuality('performance'),true);assert.equal(isLowRenderQuality('cinematic'),false);
 });
