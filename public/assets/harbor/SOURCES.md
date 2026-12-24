@@ -151,3 +151,17 @@ Both animations are retargeted from the previously credited tevy Casual Walker C
 Pinned input SHA-256: AvatarSample_C `395d5b04696e888f07bc856ae01bf72a974b7e773132c7443dc59d1688045b8a`; AvatarSample_B `4a271bd3b5a3d19e054fd113ee154635b72e7141f4a8ccbcdba3c7f9cea6ee8d`.
 
 Outputs SHA-256: hero-kai `5a400f48341d124eacbf9d00af7410f844000c2e77819f942a1434d4246c2f6a` (1,584,592 bytes); hero-rin `0343bde35f4195e6bbfc733ff52a11d25c20aafdf2ed1be42f952328448f3af8` (1,877,080 bytes).
+
+### Skyline circuit and After Dark Market
+
+The new market's stepped platform, ten named stalls, hand-authored sign atlas,
+merchandise, seating, festoon strings, fictional power effects and new layered
+New Jersey waterfront skyline are original code-built visual assets, MIT.
+The market shares the already credited CC0 street-life rigs, and adds:
+
+- `street-life/market-walker.glb`: tevy [Casual Walker LOD2](https://tevy.dev/models/casual-walker/v1/lod2.glb), CC0 1.0, 250,212 bytes, SHA-256 `9ae23cac191eb57ca75750b9af94afb0c909ab257b6868843a4de6cf16004734`.
+- `street-life/market-food-cart.glb`: tevy [Street Food Stall Cart LOD1](https://tevy.dev/models/street-food-stall-cart/v1/lod1.glb), CC0 1.0, 222,712 bytes, SHA-256 `00ac93ba8c4d981e6393d019ed607af990f80e18428fa811d28243fc855ea0d9`.
+
+The assets were downloaded from the exact versioned publisher paths and
+checked against the publisher's [catalog](https://tevy.dev/models.json).
+No commercial game models, music or third-party superhero likenesses are used.

@@ -25,7 +25,7 @@ export function createDelivery(points, random = Math.random) {
         state.time = Math.max(0, state.time - dt);
         if (state.time === 0) event = 'failed';
       }
-      if (!event && distance(position, state.target) <= REACH) {
+      if (!event && (position.y??0)<=2.2 && distance(position, state.target) <= REACH) {
         if (state.stage === 'pickup') {
           event = 'picked';
           state.stage = 'dropoff';

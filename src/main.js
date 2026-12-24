@@ -34,12 +34,17 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((now) => {
   timer.update(now);
-  const dt = Math.min(timer.getDelta(), 1 / 30);
+  const dt = Math.min(timer.getDelta(), 0.10);
   game.sound.setPaused(hud.paused);
   if (!hud.paused) game.update(dt);
   hud.setFps(visuals.render(now, !hud.paused),visuals.quality);
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
   renderer.domElement.dataset.humanRig = game.playerModel.root.userData.humanRigLoaded ? "rigged" : "fallback";
+  renderer.domElement.dataset.traversal = game.driving() ? 'vehicle' : game.walker.mode;
+  renderer.domElement.dataset.altitude = game.walker.y.toFixed(2);
+  renderer.domElement.dataset.playerPosition = [game.walker.x,game.walker.z].map(v=>v.toFixed(2)).join(',');
+  renderer.domElement.dataset.marketActors = game.market.rigReady ? String(game.market.people.length) : 'loading';
+  renderer.domElement.dataset.skyGate = String(game.skyTrial.state.index);
   renderer.domElement.dataset.character = game.playerModel.root.userData.characterKey ?? 'loading';
   renderer.domElement.dataset.trafficModels = String(game.garage.cars.filter(car => car.model.root.userData.trafficMeshLoaded).length);
   input.endFrame();

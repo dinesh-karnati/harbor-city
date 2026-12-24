@@ -29,7 +29,7 @@ export function createMissionView(scene) {
 
   let lastMap=0;
   return {
-    update(job, position, yaw) {
+    update(job, position, yaw, market, skyGate) {
       beacon.position.set(job.target.x, 20, job.target.z);
       const title = job.stage === 'pickup' ? 'Collect the parcel' : 'Deliver the parcel';
       const clock = job.stage === 'dropoff' ? `\nTime ${Math.ceil(job.time)} s` : '';
@@ -53,6 +53,9 @@ export function createMissionView(scene) {
       ctx.beginPath();
       ctx.arc(px(job.target.x), px(job.target.z), 5, 0, Math.PI * 2);
       ctx.fill();
+      // Distinct street market and aerial checkpoint waypoints.
+      if(market){ctx.fillStyle='#62e0b4';ctx.fillRect(px(market.x)-3,px(market.z)-3,6,6);}
+      if(skyGate){ctx.strokeStyle='#7cecff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px(skyGate.x),px(skyGate.z),6,0,Math.PI*2);ctx.stroke();}
       // Arrow points the way you face: +x is right and +z is down on the map.
       ctx.save();
       ctx.translate(px(position.x), px(position.z));

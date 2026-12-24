@@ -93,7 +93,10 @@ export function createLayout(seed = 7) {
   const clear = parked.filter((c) => Math.hypot(c.x - starter.x, c.z - starter.z) > 8);
   clear.unshift(starter);
 
-  return { blocks, buildings, trees, lamps, parked: clear, spawn };
+  // Keep deterministic placement but replace the market park's central trees.
+  const marketPark=blocks.find(b=>b.i===3&&b.j===4);
+  const marketTrees=marketPark?trees.filter(t=>!(Math.abs(t.x-(marketPark.minX+BLOCK/2))<19.65&&Math.abs(t.z-(marketPark.minZ+BLOCK/2))<19.65)):trees;
+  return { blocks, buildings, trees:marketTrees, lamps, parked: clear, spawn };
 }
 
 export function addStaticColliders(world, layout) {

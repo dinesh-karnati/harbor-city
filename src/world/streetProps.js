@@ -13,7 +13,7 @@ export const ALL_STREET_NAMES = [...AVENUES, ...STREETS];
 export function createStreetProps(blocks) {
   const benches = [], bins = [], signs = [];
   for (const b of blocks) {
-    if (b.park) for (const x of [b.minX + 10, b.maxX - 10]) benches.push({ x, z: b.minZ + 7 });
+    if (b.park && !(b.i === 3 && b.j === 4)) for (const x of [b.minX + 10, b.maxX - 10]) benches.push({ x, z: b.minZ + 7 });
     bins.push({ x: b.maxX - 1.1, z: b.minZ + 15.1 });
     // Outside the walking loop, clear of the regular street trees/lamps.
     signs.push({ x: b.minX + 1.2, z: b.minZ + 1.2, avenue: AVENUES[b.i], street: STREETS[b.j] });

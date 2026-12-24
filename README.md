@@ -68,3 +68,14 @@ Ideas to build next: a bounty mission, sound, better models, rooftop climbing, p
 ## License
 
 Original source code: MIT. See [LICENSE](LICENSE). Third-party visual assets have separate terms in [asset provenance](public/assets/harbor/SOURCES.md); VRoid sample derivatives are not MIT or CC0.
+
+### Afterglow: skyline traversal
+
+- **G** toggles flight. **WASD** steers, **Space** ascends, **V** or **Ctrl** descends and lands, **Shift** boosts.
+- Face a real building, hold **C**, and use **W/S** to climb. Reach the top to mantle onto its roof. **Space** leaps away.
+- Hold **X** facing a nearby unobstructed higher roof to attach an energy tether. Steer while swinging, **Space** reels in, **V/Ctrl** extends, release X to glide.
+- Fly through the four cyan gates to time a skyline circuit; press **T** to reset the course.
+- The night market is the green minimap square. Use the menu's **Start at Night Market** shortcut to inspect it immediately. Walk up its three step levels and around the vendors.
+
+Flight, steps, rooftops, ceilings and tethers use altitude-aware game collision.
+These are original fictional superpowers, not Marvel or DC characters.

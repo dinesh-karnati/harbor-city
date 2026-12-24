@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 const dir = new URL('../public/assets/harbor/street-life/', import.meta.url);
-const files = readdirSync(dir).filter(file => file.endsWith('.glb') && !/^hero-(kai|rin)\.glb$/.test(file));
+const files = readdirSync(dir).filter(file => file.endsWith('.glb') && !/^hero-(kai|rin)\.glb$/.test(file) && !/^market-(walker|food-cart)\.glb$/.test(file));
 test('new assets are compressed, licensed GLBs within the streaming budget', () => {
   assert.equal(files.length, 9);
   let total = 0;
@@ -22,4 +22,16 @@ test('new assets are compressed, licensed GLBs within the streaming budget', () 
     }
   }
   assert.ok(total < 2_600_000);
+});
+
+test('market adds two pinned, compressed CC0 models without expanding the base asset budget',()=>{
+  const names=['market-walker.glb','market-food-cart.glb'];
+  for(const file of names){
+    const b=readFileSync(new URL(file,dir));
+    assert.ok(b.length<260_000);
+    const j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+    assert.match(j.asset.copyright,/CC0/);
+    assert.ok(j.extensionsUsed.includes('EXT_meshopt_compression'));
+    if(file.includes('walker'))assert.ok(j.skins.length&&j.animations.some(a=>a.name==='walk'));
+  }
 });

@@ -6,6 +6,13 @@ import { createSky } from './world/sky.js';
 import { createTrafficLights } from './world/trafficLights.js';
 import { CollisionWorld } from './core/collision.js';
 import { createWalker, stepWalker } from './player/movement.js';
+import { createTraversalSpace } from './player/traversalSpace.js';
+import { resetTraversal, stepTraversal, powered } from './player/traversal.js';
+import { createPowerEffects } from './player/powerEffects.js';
+import { createMarketLayout } from './world/marketLayout.js';
+import { buildMarket } from './world/market.js';
+import { createSkyCourse, createSkyTrial } from './world/skyTrial.js';
+import { createSkyTrialView } from './ui/skyTrialView.js';
 import { createPlayerModel } from './player/player.js';
 import { createFollowCamera } from './player/followCamera.js';
 import { createGarage } from './cars/garage.js';
@@ -29,20 +36,31 @@ export function createGame(scene, camera, input, hud) {
   const layout = createLayout();
   const collision = new CollisionWorld();
   addStaticColliders(collision, layout);
+  const marketLayout = createMarketLayout(layout.blocks);
+  const traversalSpace = createTraversalSpace(collision, layout, marketLayout);
+  for(const b of [marketLayout.steps[0],...marketLayout.solids]) collision.addBox(b.minX,b.minZ,b.maxX,b.maxZ,b.height);
   const treeDetail = buildCity(scene, layout);
   const sky = createSky(scene);
   const lights = createTrafficLights(scene, collision);
   const crowd = createPedestrians(scene, layout.blocks, collision);
 
-  const walker = createWalker(layout.spawn.x, layout.spawn.z);
-  walker.yaw = Math.PI; // face Times Square
+  const startsAtMarket=new URLSearchParams(location.search).get('district')==='market';
+  const spawn=startsAtMarket?{x:marketLayout.center.x,z:marketLayout.center.z-20.4}:layout.spawn;
+  const spawnYaw=startsAtMarket?0:Math.PI;
+  const walker = resetTraversal(createWalker(spawn.x, spawn.z));
+  walker.y = groundHeight(walker.x,walker.z);
+  walker.yaw = spawnYaw;
   const model = createPlayerModel(scene);
-  const follow = createFollowCamera(camera, collision, Math.PI);
+  const follow = createFollowCamera(camera, traversalSpace, spawnYaw);
   // The camera keeps one collision world; indoors and the deck swap it.
   const deck = createDeckWorld();
   const deckFollow = createFollowCamera(camera, deck, Math.PI);
   const newYork = createNewYork(scene);
   buildArcadeDistrict(scene, layout.buildings);
+  const market = buildMarket(scene, marketLayout);
+  const powers = createPowerEffects(scene);
+  const skyTrial = createSkyTrial(createSkyCourse(layout, marketLayout.center));
+  const skyView = createSkyTrialView(scene);
   let onDeck = false;
 
   const garage = createGarage();
@@ -82,19 +100,20 @@ export function createGame(scene, camera, input, hud) {
       hud.flash(MESSAGES[job.event]);
       sound.chime(job.event);
     }
-    mission.update(job, player, player.yaw);
+    mission.update(job, player, player.yaw, marketLayout.center, skyTrial.target);
   }
 
   function toggleCar() {
     if (driving) {
       const spot = garage.exitSpot(driving, collision);
       if (!spot) return hud.flash('No room to get out here');
-      Object.assign(walker, createWalker(spot.x, spot.z), { yaw: driving.yaw });
+      Object.assign(walker, resetTraversal(createWalker(spot.x, spot.z)), { yaw: driving.yaw });
       walker.y = groundHeight(spot.x, spot.z);
       driving.speed = 0;
       driving = null;
       model.root.visible = true;
     } else {
+      if(walker.y > 1.4 || !walker.grounded || powered(walker)) return;
       driving = garage.nearest(walker.x, walker.z);
       if (!driving) return;
       driving.npc = false; // taken from traffic
@@ -113,7 +132,7 @@ export function createGame(scene, camera, input, hud) {
     const from = onDeck ? deckFollow : follow;
     onDeck = !onDeck;
     const spot = onDeck ? DECK_LIFT : LIFT;
-    Object.assign(walker, createWalker(spot.x, spot.z + (onDeck ? 0.6 : 1.5)), { yaw: 0 });
+    Object.assign(walker, resetTraversal(createWalker(spot.x, spot.z + (onDeck ? 0.6 : 1.5))), { yaw: 0 });
     walker.y = onDeck ? DECK_Y : CURB_HEIGHT;
     const to = cam();
     to.state.yaw = onDeck ? 0 : from.state.yaw;
@@ -127,7 +146,8 @@ export function createGame(scene, camera, input, hud) {
     onDeck = false;
     scene.fog.density = 0.0052;
     if (driving) { driving.speed = 0; driving = null; }
-    Object.assign(walker, createWalker(layout.spawn.x, layout.spawn.z), { yaw: Math.PI });
+    Object.assign(walker, resetTraversal(createWalker(spawn.x, spawn.z)), { yaw: spawnYaw });
+    walker.y=groundHeight(walker.x,walker.z);
     model.root.visible = true;
     drones.clear();
     hud.flash('You were knocked out');
@@ -166,14 +186,14 @@ export function createGame(scene, camera, input, hud) {
   function updateCombat(dt) {
     arsenal.update(dt);
     vitals.update(dt);
-    if (input.wasPressed('KeyQ') && !driving) {
+    if (input.wasPressed('KeyQ') && !driving && !powered(walker)) {
       const wasHolstered = !arsenal.state.weapon;
       arsenal.cycle();
       if (wasHolstered) cam().state.pitch = 0.06;
     }
     if (input.wasPressed('KeyR')) arsenal.reload();
     const weapon = arsenal.state.weapon;
-    if (driving) combatView.hideGuns();
+    if (driving || powered(walker)) combatView.hideGuns();
     else {
       camera.updateMatrixWorld();
       const muzzle = combatView.pose(model.root, weapon, camera.getWorldDirection(new THREE.Vector3()));
@@ -204,19 +224,24 @@ export function createGame(scene, camera, input, hud) {
       combatView.pain();
       if (vitals.hurt(7)) { knockOut(); break; }
     }
-    combatView.update(dt, { arsenal: arsenal.state, health: vitals.state.health, drones: drones.list, onFoot: !driving });
+    combatView.update(dt, { arsenal: arsenal.state, health: vitals.state.health, drones: drones.list, onFoot: !driving && !powered(walker) });
   }
 
   function update(dt) {
     cam().look(input.takeMouse(), dt);
     if (input.wasPressed('KeyE')) {
-      if (!driving && near(onDeck ? DECK_LIFT : LIFT, 2.6)) takeLift();
+      if(!driving&&!powered(walker)&&walker.grounded&&near(DECK_LIFT,2.6)&&Math.abs(walker.y-DECK_Y)<1.5){onDeck=true;takeLift();}
+      else if (!driving && walker.y<1.4 && walker.grounded && near(LIFT,2.6)) takeLift();
       else if (!onDeck) toggleCar();
     }
+    if(!driving && onDeck && (input.wasPressed('KeyG')||input.wasPressed('KeyX'))) {
+      onDeck=false;follow.state.yaw=deckFollow.state.yaw;follow.state.pitch=deckFollow.state.pitch;scene.fog.density=.0052;
+    }
+    if(input.wasPressed('KeyT')) {skyTrial.reset();hud.flash('Skyline circuit reset');}
     newYork.update(dt);
     lights.update(dt);
 
-    const onFoot = driving ? [] : [{ x: walker.x, z: walker.z, r: 0.5 }];
+    const onFoot = driving || walker.y>2.5 ? [] : [{ x: walker.x, z: walker.z, r: 0.5 }];
     const npcs = garage.cars.filter((c) => c.npc);
     const solid = [...onFoot, ...garage.cars.filter((c) => !c.npc).flatMap(carCircles)];
     for (const car of npcs) {
@@ -231,27 +256,39 @@ export function createGame(scene, camera, input, hud) {
     if (hero !== driving) hero.model.place(hero, { dt });
     const circles = garage.circles(driving);
     if (driving) {
-      stepCar(driving, { throttle: input.forward, steer: input.side, brake: input.space }, dt, collision, circles);
+      for(let elapsed=0;elapsed<dt;){const h=Math.min(1/60,dt-elapsed);stepCar(driving,{throttle:input.forward,steer:input.side,brake:input.space},h,collision,circles);elapsed+=h;}
       driving.model.place(driving, { dt, steer: input.side, brake: input.space });
       crowd.update(dt, null, [...circles, ...carCircles(driving)], driving);
       follow.followHeading(driving.yaw, driving.speed, dt);
       follow.update(driving, 1.8, 9, dt);
     } else {
-      crowd.update(dt, onDeck ? null : walker, circles, walker);
-      const movers = onDeck ? [] : [...circles, ...crowd.people];
-      stepWalker(
-        walker,
-        { forward: input.forward, side: input.side, sprint: input.sprint, jump: input.wasPressed('Space') },
-        cam().state.yaw, dt, onDeck ? deck : collision, onDeck ? () => DECK_Y : groundHeight, movers,
-      );
+      crowd.update(dt, onDeck || walker.y>2.5 ? null : walker, circles, walker);
+      const marketPeople = market.people.map(p=>({x:p.x,z:p.z,r:.32}));
+      const movers = onDeck ? [] : [...circles, ...crowd.people, ...marketPeople];
+      if(onDeck)stepWalker(walker,{forward:input.forward,side:input.side,sprint:input.sprint,jump:input.wasPressed('Space')},cam().state.yaw,dt,deck,()=>DECK_Y,movers);
+      else {
+        const event=stepTraversal(walker,{
+          forward: input.forward,side:input.side,sprint:input.sprint,
+          jump:input.wasPressed('Space'),ascend:input.space,descend:input.descend,
+          toggleFlight:input.wasPressed('KeyG'),climbHeld:input.climb,
+          grapplePressed:input.wasPressed('KeyX'),grappleHeld:input.grapple,
+        },cam().state.yaw,dt,traversalSpace,movers);
+        if(event)hud.flash(event);
+        if(powered(walker))arsenal.state.weapon=null;
+        const trialEvent=skyTrial.update(dt,walker,true);
+        if(trialEvent)hud.flash(trialEvent);
+      }
       const armed = arsenal.state.weapon;
       if (armed) walker.yaw = cam().state.yaw;
       model.animate(walker, dt);
       // Over the right shoulder while a weapon is out.
       const yaw = cam().state.yaw;
       const side = armed ? 0.75 : 0;
-      cam().update({ x: walker.x - Math.cos(yaw) * side, y: walker.y, z: walker.z + Math.sin(yaw) * side }, armed ? 1.75 : 1.6, armed ? 3.6 : 6, dt);
+      cam().update({ x: walker.x - Math.cos(yaw) * side, y: walker.y, z: walker.z + Math.sin(yaw) * side }, armed ? 1.75 : 1.6, armed ? 3.6 : powered(walker) ? (walker.mode==='climb'?6:8.8) : 6, dt);
     }
+    powers.update(dt,walker,model.root,driving);
+    market.update(dt,driving??walker);
+    skyView.update(skyTrial,driving??walker);
     updateCombat(dt);
     updateMission(dt);
     sound.update(dt, {
@@ -268,8 +305,12 @@ export function createGame(scene, camera, input, hud) {
     hud.update({
       driving: Boolean(driving),
       speed: driving?.speed ?? 0,
-      canEnter: !driving && !onDeck && garage.nearest(walker.x, walker.z) !== null,
-      lift: !driving && near(onDeck ? DECK_LIFT : LIFT, 2.6) ? (onDeck ? 'E: lift down' : 'E: lift to the observation deck') : '',
+      canEnter: !driving && !onDeck && walker.y<1.4 && walker.grounded && !powered(walker) && garage.nearest(walker.x, walker.z) !== null,
+      lift: !driving && walker.grounded && ((walker.y<1.4&&near(LIFT,2.6))||(Math.abs(walker.y-DECK_Y)<1.5&&near(DECK_LIFT,2.6))) ? (walker.y>10 ? 'E: lift down' : 'E: lift to the observation deck') : '',
+      mode:walker.mode,altitude:walker.y,flightSpeed:walker.speed,boosting:walker.boosting,
+      wall:!driving&&!powered(walker)&&Boolean(traversalSpace.wall(walker.x,walker.z,walker.y,walker.yaw)),
+      marketDistance:Math.hypot(walker.x-marketLayout.center.x,walker.z-marketLayout.center.z),
+      trial:skyTrial.target?.label,gate:skyTrial.state.index,total:skyTrial.total,trialTime:skyTrial.state.time,trialFinished:skyTrial.state.finished,
     });
   }
 
@@ -282,8 +323,9 @@ export function createGame(scene, camera, input, hud) {
     lights.update(0);
     sky.update(0, camera, walker);
     newYork.update(0);
+    market.update(0,walker);skyView.update(skyTrial,walker);
     updateMission(0);
   }
 
-  return { update, prime, sound, walker, garage, follow, crowd, playerModel: model, driving: () => driving };
+  return { update, prime, sound, walker, garage, follow, crowd, playerModel: model, marketLayout, skyTrial, traversalSpace, market, driving: () => driving };
 }

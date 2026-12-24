@@ -6,8 +6,13 @@ import { parseMode } from '../core/renderMode.js';
 const CONTROLS = [
   ['W A S D', 'Move / drive'],
   ['Mouse', 'Look around'],
-  ['Shift', 'Sprint'],
-  ['Space', 'Jump / brake'],
+  ['Shift', 'Sprint / boost'],
+  ['Space', 'Jump / ascend / brake'],
+  ['G', 'Toggle flight'],
+  ['V / Ctrl', 'Descend / land'],
+  ['C + W/S', 'Hold C to climb wall'],
+  ['Hold X', 'Energy tether / swing'],
+  ['T', 'Reset skyline circuit'],
   ['E', 'Cars / lifts'],
   ['Q', 'Switch weapon'],
   ['Click / F', 'Fire'],
@@ -32,7 +37,7 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   content.append(el('p','menu-kicker','AFTERGLOW DISTRICT'),el('h1','title','HARBOR'));
   const title=el('span','title-accent','CITY');
   content.querySelector('h1').append(title);
-  content.append(el('p','menu-description','Explore the city. Drive the streets. Take on deliveries.'));
+  content.append(el('p','menu-description','Fly between rooftops, climb towers, swing across streets and explore the night market.'));
   const play=el('button','play-button','Play');
   play.type='button';
   const arrow=el('span','play-arrow','→');
@@ -42,6 +47,10 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   const cast = el('a', 'cast-menu-link', 'Character: ' + CAST[currentCharacter()].name + ' · inspect / change');
   cast.href = characterLink(currentCharacter(), true);
   content.append(cast);
+  const district=new URL(location.href),marketStart=district.searchParams.get('district')==='market';
+  const marketLink=el('a','cast-menu-link market-menu-link',marketStart?'Start Downtown →':'Start at Night Market →');
+  if(marketStart)district.searchParams.delete('district');else district.searchParams.set('district','market');
+  marketLink.href=district.href;content.append(marketLink);
   const quality=el('div','quality-controls');
   quality.append(el('div','control-label','Graphics quality'));
   const qualityButtons=el('div','quality-options');
@@ -82,9 +91,15 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   const prompt=el('div','prompt');prompt.hidden=true;
   const badge=el('div','hud-brand');badge.append(el('span','hud-mark','HC'),el('span','','HARBOR CITY'));
   const status=el('div','status');status.append(el('span','status-label','MOVEMENT'),el('strong','status-value','On foot'));
+  const power=el('aside','power-hud');
+  const powerMode=el('strong','power-mode','ON FOOT');
+  const powerHelp=el('div','power-help','G · FLIGHT  /  C · CLIMB  /  X · TETHER');
+  const powerTrack=el('div','power-track','SKYLINE CIRCUIT');
+  const marketInfo=el('div','market-info','NIGHT MARKET');
+  power.append(powerMode,powerHelp,powerTrack,marketInfo);
   const telemetry=el('div','fps');const qualityText=el('span','fps-quality','AUTO'),fps=el('span','fps-reading','— FPS');
   telemetry.append(qualityText,fps);
-  document.body.append(prompt,badge,status,telemetry,menu);
+  document.body.append(prompt,badge,status,telemetry,power,menu);
 
   let open=true,started=false,notice='',noticeUntil=0;
   document.body.classList.add('game-paused');
@@ -106,16 +121,22 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
       if(measured!==null)fps.textContent=`${Math.round(measured)} FPS`;
       if(open&&measured===null)fps.textContent='— FPS';
     },
-    update({driving,speed,canEnter,lift}){
+    update({driving,speed,canEnter,lift,mode='ground',altitude=0,flightSpeed=0,boosting=false,wall=false,marketDistance=0,trial,gate=0,total=4,trialTime=0,trialFinished=false}){
       const now=performance.now();
-      const text=now<noticeUntil?notice:lift?lift:driving?'E · Exit vehicle':canEnter?'E · Enter vehicle':'';
+      const text=now<noticeUntil?notice:lift?lift:driving?'E · Exit vehicle':canEnter?'E · Enter vehicle':wall?'Hold C + W · Climb':'';
       if(prompt.textContent!==text)prompt.textContent=text;
       prompt.hidden=!text;
       const label=status.querySelector('.status-label'),value=status.querySelector('.status-value');
-      label.textContent=driving?'VEHICLE SPEED':'MOVEMENT';
-      const next=driving?`${Math.round(Math.abs(speed)*3.6)} km/h`:'On foot';
+      label.textContent=driving?'VEHICLE SPEED':mode==='ground'?'MOVEMENT':'ALTITUDE';
+      const next=driving?`${Math.round(Math.abs(speed)*3.6)} km/h`:mode==='ground'?'On foot':`${Math.round(altitude)} m`;
       if(value.textContent!==next)value.textContent=next;
       status.classList.toggle('is-driving',driving);
+      const assign=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+      const modes={ground:'ON FOOT',flight:boosting?'BOOST / FLIGHT':'FLIGHT',climb:'WALL CLIMB',swing:'ENERGY TETHER',glide:'FREE FALL'};
+      assign(powerMode,driving?'VEHICLE':modes[mode]??'ON FOOT');
+      assign(powerHelp,driving?'E · EXIT TO USE POWERS':mode==='flight'?'WASD · STEER | SPACE ↑ | V ↓ | SHIFT BOOST':mode==='climb'?'W/S · CLIMB | SPACE · LEAP':mode==='swing'?'HOLD X · SWING | SPACE · REEL | V · EXTEND':'G · FLY | HOLD C · CLIMB | HOLD X · TETHER');
+      assign(powerTrack,trialFinished?`CIRCUIT COMPLETE · ${trialTime.toFixed(1)} s | T RESET`:`SKYLINE ${gate}/${total} · ${trial??'TAKEOFF'}`);
+      assign(marketInfo,`NIGHT MARKET ▪ ${Math.round(marketDistance)} m · GREEN MINIMAP MARKER`);
     },
   };
 }

@@ -138,29 +138,74 @@ export function createNewYork(scene) {
     add(new THREE.RingGeometry(1, 1.3, 32).rotateX(-Math.PI / 2), glow(0x6ff3ff), lift.x, lift.y, lift.z);
   }
 
-  // New Jersey across the water, outside the fog so it stays visible.
+  // Across the harbor: three layers of low-rise waterfront buildings,
+  // setback office towers and residential slabs. Everything is cheaply
+  // instanced; the skyline reads through scale and proportion, not a giant
+  // floating label or dozens of unique detailed models.
   const shore = SHORE_LIMIT + 190;
-  add(box(900, 2, 130), basic({ color: 0x4a4553, fog: false }), 0, 0, shore + 65);
-  const njMap = windows('#6d6478', '#ffcf8f');
-  njMap.repeat.set(1, 2);
-  const skyline = new THREE.InstancedMesh(box(1, 1, 1), basic({ map: njMap, color: 0xd8c4cc, fog: false }), 90);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < 90; i++) {
-    const h = 10 + ((i * 37) % 23) * 2.4 + (i % 11 === 0 ? 30 : 0);
-    dummy.position.set(-420 + (i * 137) % 840, h / 2, shore + 15 + (i * 53) % 90);
-    dummy.scale.set(10 + (i % 5) * 3, h, 10 + (i % 3) * 4);
-    dummy.updateMatrix();
-    skyline.setMatrixAt(i, dummy.matrix);
+  add(box(900, 2, 136), basic({color:0x454756,fog:false}),0,0,shore+68);
+  add(box(900, .5, 5), basic({color:0x68616a,fog:false}),0,.88,shore+2.5);
+  const blocks = [[],[],[]], crowns=[], aerials=[], quay=[], quayLights=[];
+  const rng = i => ((i * 13931 + 1039) % 1009)/1009;
+  const put=(list,x,y,z,sx,sy,sz,color)=>list.push({x,y,z,sx,sy,sz,color});
+  const facadeTints = [0xabb7c5,0xc8b9ae,0x9bb0c6];
+  for(let layer=0;layer<3;layer++){
+    let x=-441;
+    for(let i=0;x<441;i++){
+      const n=i+layer*113;
+      const w=9+rng(n)*17, d=8+rng(n+19)*14;
+      const z=shore+14+layer*39+rng(n+7)*9;
+      const ridge=Math.exp(-Math.pow((x+65)/158,2))*.9+Math.exp(-Math.pow((x-242)/120,2))*.72;
+      const h=layer===0 ? 8+rng(n+29)*17 : layer===1
+        ? 20+rng(n+31)*(22+ridge*34)
+        : 26+rng(n+37)*(25+ridge*48);
+      const kind=(n+layer)%3, tint=facadeTints[kind];
+      if(layer>0 && h>42 && i%3===0){
+        // Stepped crowns and varied base setbacks rather than identical slabs.
+        put(blocks[kind],x,h*.33+1,z,w,h*.66,d,tint);
+        put(blocks[(kind+1)%3],x+.4,h*.83+1,z,w*.68,h*.34,d*.79,tint);
+        put(crowns,x+.4,h+1.6,z,w*.71,1.2,d*.82,0x515563);
+        if(i%2) put(aerials,x+.4,h+6,z,.20,8,.20,0x727382);
+      }else{
+        put(blocks[kind],x,h/2+1,z,w,h,d,tint);
+        if(i%4===1) put(crowns,x,h+2.5,z,w*.62,3,d*.65,0x656675);
+        else if(i%3===0) put(crowns,x,h+1.4,z,w+.45,.8,d+.45,0x51545f);
+      }
+      x+=w+3+rng(n+42)*4.5;
+    }
   }
-  scene.add(skyline);
-  add(new THREE.PlaneGeometry(90, 14), basic({ map: canvasTexture(512, 80, (ctx, w, h) => {
-    ctx.fillStyle = '#1b1830';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ff9bd2';
-    ctx.textAlign = 'center';
-    ctx.font = '900 58px system-ui,sans-serif';
-    ctx.fillText('NEW JERSEY', w / 2, 60);
-  }), fog: false, toneMapped: false }), 0, 44, shore - 1).rotation.y = Math.PI;
+  const batch=(geometry,material,list,repeatUV=false)=>{
+    const mesh=new THREE.InstancedMesh(geometry,material,list.length), color=new THREE.Color();
+    list.forEach((b,i)=>{
+      dummy.position.set(b.x,b.y,b.z);
+      dummy.rotation.set(0,0,0);
+      dummy.scale.set(b.sx,b.sy,b.sz);dummy.updateMatrix();
+      mesh.setMatrixAt(i,dummy.matrix);
+      mesh.setColorAt(i,color.setHex(b.color));
+    });
+    if(repeatUV)geometry.setAttribute('skylineRepeat',new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap(b=>[Math.max(1,Math.round(b.sx/16)),Math.max(1,Math.round(b.sy/22)),Math.max(1,Math.round(b.sz/16))])),3));
+    mesh.computeBoundingSphere();scene.add(mesh);
+    return mesh;
+  };
+  const facadePalettes=[['#566273','#e9c58c'],['#665b62','#f1cb99'],['#414f65','#b8d6de']];
+  blocks.forEach((list,i)=>{
+    const [wall,lit]=facadePalettes[i],map=windows(wall,lit);
+    const material=basic({map,fog:false,color:0xffffff});
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 skylineRepeat;')
+        .replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv = uv * vec2(abs(normal.x) > 0.5 ? skylineRepeat.z : skylineRepeat.x, abs(normal.y) > .5 ? 1.0 : skylineRepeat.y);');
+    };
+    material.customProgramCacheKey=()=> 'distant-skyline-facades-v1';
+    batch(box(1,1,1),material,list,true);
+  });
+  batch(box(1,1,1),basic({color:0xffffff,fog:false}),crowns);
+  batch(box(1,1,1),basic({color:0xffffff,fog:false}),aerials);
+  // Waterfront service piers and a continuous subtle line of quay lights.
+  for(let x=-402;x<=402;x+=42) put(quay,x,.10,shore-5,12,.6,15,0x4d4d56);
+  for(let x=-430;x<=430;x+=8) put(quayLights,x,2.1,shore+3,.42,.42,.42,0xe5bc89);
+  batch(box(1,1,1),basic({color:0xffffff,fog:false}),quay);
+  batch(new THREE.SphereGeometry(.5,6,4),basic({color:0xffffff,fog:false,toneMapped:false}),quayLights);
 
   // Flying traffic.
   const count = 16;

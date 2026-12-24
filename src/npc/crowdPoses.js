@@ -1,9 +1,9 @@
-// Bake three different rigged humans into inexpensive shared pose batches.
+// Bake four different rigged humans into inexpensive shared pose batches.
 // Animation is sampled once, never evaluated 90 times per frame.
 import * as THREE from 'three';
 import { loadStreetAsset } from '../core/streetAssets.js';
 import { CURB_HEIGHT } from '../config.js';
-export const CROWD_TYPES = ['hiker', 'dog-walker', 'road-worker'];
+export const CROWD_TYPES = ['hiker', 'dog-walker', 'road-worker', 'market-walker'];
 import { WALK_POSES, poseIndex } from './poseIndex.js';
 function bakePose(scene, skinned) {
   scene.updateMatrixWorld(true);
@@ -23,9 +23,9 @@ function bakePose(scene, skinned) {
   geo.computeBoundingBox();
   return geo;
 }
-export async function createCrowdPoses(scene, people) {
-  const dummy = new THREE.Object3D();
-  const batches = await Promise.all(CROWD_TYPES.map(async (name, type) => {
+let templatesPromise;
+function crowdTemplates() {
+  if (!templatesPromise) templatesPromise = Promise.all(CROWD_TYPES.map(async name => {
     const {scene: human, animations} = await loadStreetAsset(name);
     let skinned;
     human.traverse(o => { if (o.isSkinnedMesh) skinned = o; });
@@ -44,32 +44,43 @@ export async function createCrowdPoses(scene, people) {
       } else {
         mixer.setTime(clip.duration * i / WALK_POSES);
       }
-      const geo = bakePose(human, skinned);
-      const mesh = new THREE.InstancedMesh(geo, material, Math.ceil(people.length / CROWD_TYPES.length));
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      // Crowd shadows are contact blobs in the city rather than a large set of
-      // animated shadow draw calls. The hero still casts dynamic shadows.
-      poses.push(mesh);
+      poses.push({geometry:bakePose(human, skinned),material});
     }
     return poses;
   }));
-  for (const mesh of batches.flat()) scene.add(mesh);
+  return templatesPromise;
+}
+
+// City and market share the same baked rig geometry/materials, avoiding a
+// second copy of the animation atlas on GPU. Each group has its own compact
+// instance buffers so its characters can be independently culled.
+export async function createCrowdPoses(scene, people) {
+  const dummy = new THREE.Object3D();
+  const kind = (p,n) => Number.isInteger(p.kind) && p.kind>=0 && p.kind<CROWD_TYPES.length ? p.kind : n%CROWD_TYPES.length;
+  const capacities = CROWD_TYPES.map((_,i)=>people.filter((p,n)=>kind(p,n)===i).length);
+  const templates = await crowdTemplates();
+  const batches = templates.map((poses,type)=>poses.map(({geometry,material})=>{
+    const mesh = new THREE.InstancedMesh(geometry,material,Math.max(1,capacities[type]));
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    return mesh;
+  }));
   return {
     update(indexes) {
       for (const mesh of batches.flat()) mesh.count = 0;
       indexes.forEach(n => {
         const p = people[n];
-        const mesh = batches[n % CROWD_TYPES.length][poseIndex(p.phase, p.waiting || p.down > 0)];
-        const size = 0.91 + ((n * 37) % 19) / 100;
-        dummy.position.set(p.x, CURB_HEIGHT + (p.down > 0 ? 0.18 : 0), p.z);
-        dummy.rotation.set(p.down > 0 ? -Math.PI / 2 : 0, p.yaw, 0, 'YXZ');
+        const mesh = batches[kind(p,n)][poseIndex(p.phase,p.waiting || p.down > 0)];
+        const size = p.size ?? (0.91 + ((n*37)%19)/100);
+        dummy.position.set(p.x,(p.y ?? CURB_HEIGHT)+(p.down>0?0.18:0),p.z);
+        dummy.rotation.set(p.down>0?-Math.PI/2:0,p.yaw,0,'YXZ');
         dummy.scale.setScalar(size);
         dummy.updateMatrix();
-        mesh.setMatrixAt(mesh.count++, dummy.matrix);
+        mesh.setMatrixAt(mesh.count++,dummy.matrix);
       });
-      for (const mesh of batches.flat()) mesh.instanceMatrix.needsUpdate = true;
+      for(const mesh of batches.flat()) mesh.instanceMatrix.needsUpdate=true;
     },
   };
 }
