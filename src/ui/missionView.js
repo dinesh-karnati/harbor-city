@@ -12,12 +12,11 @@ export function createMissionView(scene) {
   scene.add(beacon);
 
   const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;left:16px;top:16px;padding:10px 14px;border-radius:10px;'
-    + 'background:rgba(16,20,30,.72);color:#fff;font:600 14px/1.5 system-ui,sans-serif;white-space:pre;pointer-events:none';
+  panel.className = 'mission-panel';
   const map = document.createElement('canvas');
   map.width = map.height = SIZE;
-  map.style.cssText = 'position:fixed;right:16px;bottom:16px;width:168px;height:168px;border-radius:12px;'
-    + 'background:rgba(16,20,30,.72);pointer-events:none';
+  map.className = 'map-panel';
+  map.setAttribute('aria-label','City minimap');
   // Keep both behind the start / pause menu.
   const menu = document.querySelector('.menu');
   document.body.insertBefore(panel, menu);
@@ -28,6 +27,7 @@ export function createMissionView(scene) {
   const scale = SIZE / (CITY_MAX - CITY_MIN + ROAD * 2);
   const px = (v) => (v - min) * scale;
 
+  let lastMap=0;
   return {
     update(job, position, yaw) {
       beacon.position.set(job.target.x, 20, job.target.z);
@@ -36,8 +36,11 @@ export function createMissionView(scene) {
       const text = `${title}\n${Math.round(job.distance)} m away${clock}\nScore ${job.score}`;
       if (panel.textContent !== text) panel.textContent = text;
 
+      const now=performance.now();
+      if(now-lastMap<80)return;
+      lastMap=now;
       ctx.clearRect(0, 0, SIZE, SIZE);
-      ctx.strokeStyle = '#69727f';
+      ctx.strokeStyle = '#4b5262';
       ctx.lineWidth = Math.max(2, ROAD * scale);
       ctx.beginPath();
       for (let i = 0; i <= BLOCKS; i++) {
@@ -46,7 +49,7 @@ export function createMissionView(scene) {
         ctx.moveTo(px(CITY_MIN), line); ctx.lineTo(px(CITY_MAX), line);
       }
       ctx.stroke();
-      ctx.fillStyle = '#ffc83d';
+      ctx.fillStyle = '#f4ad71';
       ctx.beginPath();
       ctx.arc(px(job.target.x), px(job.target.z), 5, 0, Math.PI * 2);
       ctx.fill();
@@ -54,7 +57,7 @@ export function createMissionView(scene) {
       ctx.save();
       ctx.translate(px(position.x), px(position.z));
       ctx.rotate(Math.atan2(Math.cos(yaw), Math.sin(yaw)));
-      ctx.fillStyle = '#4fd1ff';
+      ctx.fillStyle = '#ff4765';
       ctx.beginPath();
       ctx.moveTo(8, 0); ctx.lineTo(-5, 5); ctx.lineTo(-5, -5);
       ctx.fill();

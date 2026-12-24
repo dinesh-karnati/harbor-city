@@ -69,12 +69,11 @@ export function createCombatView(scene) {
   }
 
   const css = (node, style) => { node.style.cssText = style; return node; };
-  const cross = css(document.createElement('div'), 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);'
-    + 'color:#fff;font:700 22px/1 system-ui;text-shadow:0 0 4px #000;pointer-events:none');
+  const cross = document.createElement('div');
+  cross.className='combat-cross';
   cross.textContent = '+';
-  const panel = css(document.createElement('div'), 'position:fixed;left:50%;top:12px;transform:translateX(-50%);'
-    + 'padding:8px 14px;border-radius:10px;background:rgba(10,14,28,.75);color:#dff6ff;'
-    + 'font:600 13px/1.6 system-ui,sans-serif;white-space:pre;text-align:center;pointer-events:none');
+  const panel = document.createElement('div');
+  panel.className='combat-panel';
   const flash = css(document.createElement('div'), 'position:fixed;inset:0;background:#f02;opacity:0;pointer-events:none');
   const menu = document.querySelector('.menu');
   for (const node of [flash, cross, panel]) document.body.insertBefore(node, menu);
