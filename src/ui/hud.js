@@ -25,6 +25,7 @@ const CONTROLS = [
 ];
 
 export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto' }) {
+  const flightControls=new URLSearchParams(location.search).get('controls')==='flight';
   const el = (tag, className, text = '') => {
     const node = document.createElement(tag);
     node.className = className;
@@ -54,6 +55,8 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   const marketLink=el('a','cast-menu-link market-menu-link',marketStart?'Start Downtown →':'Start at Night Market →');
   if(marketStart)district.searchParams.delete('district');else district.searchParams.set('district','market');
   marketLink.href=district.href;content.append(marketLink);
+  const preset=new URL(location.href);if(flightControls)preset.searchParams.delete('controls');else preset.searchParams.set('controls','flight');
+  const controlsLink=el('a','cast-menu-link market-menu-link',flightControls?'Classic controls →':'AEGIS-style flight controls →');controlsLink.href=preset.href;content.append(controlsLink);
   const quality=el('div','quality-controls');
   quality.append(el('div','control-label','Graphics quality'));
   const qualityButtons=el('div','quality-options');
@@ -85,10 +88,12 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   const controls=el('div','controls-card');
   controls.append(el('h2','control-label','Controls'));
   const list=el('dl','controls-list');
-  for(const [key,action] of CONTROLS)list.append(el('dt','',key),el('dd','',action));
+  for(let [key,action] of CONTROLS){if(flightControls){if(key==='Space')action='Take off / ascend / brake';if(key==='G')key='F / G';if(key==='V / Ctrl')key='C / V / Ctrl';if(key==='Click / F')key='Click';}list.append(el('dt','',key),el('dd','',action));}
   controls.append(list);
   const footer=el('div','menu-footer');
   footer.append(controls,el('div','menu-version','OPEN WORLD / BROWSER EDITION'));
+  const credits=el('small','menu-version');
+  for(const [label,url] of [['AEGIS by Mnilax','https://github.com/Mnilax/aegis'],['creator','https://x.com/mnilax']]){const a=el('a','',label);a.href=url;a.target='_blank';a.rel='noopener';credits.append(a,document.createTextNode(' · '));}credits.append('modified armor kit');controls.append(credits);
   menu.append(brand,content,footer);
 
   const prompt=el('div','prompt');prompt.hidden=true;
@@ -138,7 +143,7 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
       const assign=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
       const modes={ground:'ON FOOT',flight:boosting?'BOOST / FLIGHT':'FLIGHT',climb:'WALL CLIMB',swing:'ENERGY TETHER',glide:'FREE FALL'};
       assign(powerMode,driving?'VEHICLE':modes[mode]??'ON FOOT');
-      assign(powerHelp,driving?'E · EXIT TO USE POWERS':mode==='flight'?'WASD · STEER | SPACE ↑ | V ↓ | SHIFT BOOST | Z DASH':mode==='climb'?'W/S · CLIMB | SPACE · LEAP':mode==='swing'?'HOLD X · SWING | SPACE · REEL | V · EXTEND':'G · FLY | HOLD C · CLIMB | HOLD X · TETHER');
+      assign(powerHelp,driving?'E · EXIT TO USE POWERS':mode==='flight'?(flightControls?'WASD · STEER | SPACE ↑ | C/V ↓ | SHIFT BOOST | Z DASH':'WASD · STEER | SPACE ↑ | V ↓ | SHIFT BOOST | Z DASH'):mode==='climb'?'W/S · CLIMB | SPACE · LEAP':mode==='swing'?'HOLD X · SWING | SPACE · REEL | V · EXTEND':flightControls?'SPACE / F · FLY | HOLD C · CLIMB | HOLD X · TETHER':'G · FLY | HOLD C · CLIMB | HOLD X · TETHER');
       assign(powerTrack,trialFinished?`CIRCUIT COMPLETE · ${trialTime.toFixed(1)} s | T RESET`:`SKYLINE ${gate}/${total} · ${trial??'TAKEOFF'}`);
       assign(marketInfo,`NIGHT MARKET ▪ ${Math.round(marketDistance)} m · GREEN MINIMAP MARKER`);
       assign(squadInfo,squad?`SENTINELS × 3 · ${Math.round(squadCharge)}% SHIELD | B RECALL`:'B · SUMMON SENTINELS | H TRAINING');

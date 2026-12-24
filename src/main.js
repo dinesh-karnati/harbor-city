@@ -10,7 +10,7 @@ import { parseMode } from './core/renderMode.js';
 if (new URLSearchParams(location.search).get('view') === 'characters') {
   import('./player/characterGallery.js').then(m => m.showCharacterGallery());
 } else {
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: new URLSearchParams(location.search).get('quality')==='cinematic', powerPreference: 'high-performance' });
 document.body.appendChild(renderer.domElement);
 initStreetAssets(renderer);
 
@@ -34,10 +34,10 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((now) => {
   timer.update(now);
-  const dt = Math.min(timer.getDelta(), 0.10);
-  game.sound.setPaused(hud.paused);
+  const dt = Math.min(timer.getDelta(), 0.20);
+  game.sound.setPaused(hud.paused||document.hidden);
   game.setQuality(visuals.quality);
-  if (!hud.paused) game.update(dt);
+  if (!hud.paused&&!document.hidden) game.update(dt);
   hud.setFps(visuals.render(now, !hud.paused),visuals.quality);
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
   renderer.domElement.dataset.humanRig = game.playerModel.root.userData.humanRigLoaded ? "rigged" : "fallback";

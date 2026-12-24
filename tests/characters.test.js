@@ -7,7 +7,7 @@ test('character selection accepts only the known cast',()=>{
   assert.equal(characterKey('kai'),'kai');
   for (const invalid of [null,'','__proto__','constructor','other']) assert.equal(characterKey(invalid),'kai');
 });
-for(const [key, profile] of Object.entries(CAST)){
+for(const [key, profile] of Object.entries(CAST).filter(([,p])=>p.kind!=='armor')){
   test(key+' uses a compact, genuinely skinned and animated 3D model',()=>{
     const buf=readFileSync(new URL('../public/assets/harbor/street-life/'+profile.asset+'.glb',import.meta.url));
     assert.equal(buf.toString('ascii',0,4),'glTF');

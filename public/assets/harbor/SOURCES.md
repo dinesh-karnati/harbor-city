@@ -180,3 +180,9 @@ high level for detail budgeting, inset architecture and responsive camera
 principles; no reference source code, artwork, models, textures or music has
 been copied or bundled. Existing licensed sky and asphalt/sidewalk materials
 remain as credited above.
+
+### Meridian Sentinel armor components
+
+**AEGIS by Mnilax:** [original repository](https://github.com/Mnilax/aegis) · [creator](https://x.com/mnilax).
+Source: `models/glb/titan.glb`, revision `25d61f1164977eeb1739b3f65f5efcb68875e3c7`, under the [AEGIS Attribution License 1.0](AEGIS-LICENSE.txt).
+Harbor City uses a modified subset of the generic articulated armor panels. The original head, faceplate and chest core are excluded; colors, helmet, chest lights, assembly, posing, animation and companion batches are modified or newly authored for the Meridian Sentinel. No sound assets are imported, nor is the AEGIS name used as Harbor City's own branding.

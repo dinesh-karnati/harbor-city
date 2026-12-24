@@ -1,3 +1,4 @@
+import { createArmorRig } from './armor.js';
 import { loadStreetAsset } from '../core/streetAssets.js';
 import { createPlayerFallback } from './playerFallback.js';
 import { animationRate } from './animationRate.js';
@@ -9,10 +10,11 @@ export function createPlayerModel(scene) {
   const root = fallback.root;
   const key = currentCharacter();
   let rig, time=0;
-  loadStreetAsset(CAST[key].asset).then(({ scene: character, animations }) => {
-    rig = prepareCharacter(character, animations);
+  const loadRig=CAST[key].kind==='armor'?createArmorRig():loadStreetAsset(CAST[key].asset).then(({scene,animations})=>prepareCharacter(scene,animations));
+  loadRig.then(result => {
+    rig = result;
     root.clear();
-    root.add(character);
+    root.add(rig.character);
     root.userData.humanRigLoaded = true;
     root.userData.characterKey = key;
   }).catch(error => console.warn('Selected rig unavailable; retaining the original model.', error));

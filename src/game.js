@@ -50,6 +50,9 @@ export function createGame(scene, camera, input, hud) {
   const lights = createTrafficLights(scene, collision);
   const crowd = createPedestrians(scene, layout.blocks, collision);
 
+  const flightControls=new URLSearchParams(location.search).get('controls')==='flight';
+  const flightToggle=()=>input.wasPressed('KeyG')||(flightControls&&(input.wasPressed('KeyF')||(walker.mode==='ground'&&walker.grounded&&input.wasPressed('Space'))));
+  const firePressed=()=>input.wasPressed('MousePrimary')||(!flightControls&&input.wasPressed('KeyF'));
   const startsAtMarket=new URLSearchParams(location.search).get('district')==='market';
   const spawn=startsAtMarket?{x:marketLayout.center.x,z:marketLayout.center.z-20.4}:layout.spawn;
   const spawnYaw=startsAtMarket?0:Math.PI;
@@ -208,7 +211,7 @@ export function createGame(scene, camera, input, hud) {
       combatView.tracer(new THREE.Vector3(defence.from.x,defence.from.y,defence.from.z),new THREE.Vector3(defence.to.x,defence.to.y,defence.to.z),0x78eaff);
       combatView.impact(new THREE.Vector3(defence.to.x,defence.to.y,defence.to.z));
     }
-    if(!driving&&powered(walker)&&input.wasPressed('KeyF')&&pulseCooldown===0){
+    if(!driving&&powered(walker)&&firePressed()&&pulseCooldown===0){
       pulseCooldown=.45;
       camera.updateMatrixWorld();
       const direction=camera.getWorldDirection(new THREE.Vector3());
@@ -232,8 +235,8 @@ export function createGame(scene, camera, input, hud) {
     else {
       camera.updateMatrixWorld();
       const muzzle = combatView.pose(model.root, weapon, camera.getWorldDirection(new THREE.Vector3()));
-      if (muzzle && input.fire) {
-        const fired = arsenal.trigger(input.wasPressed('KeyF'));
+      if (muzzle && (flightControls?input.primaryFire:input.fire)) {
+        const fired = arsenal.trigger(firePressed());
         if (fired) shoot(fired, muzzle);
       }
     }
@@ -271,7 +274,7 @@ export function createGame(scene, camera, input, hud) {
       else if (!driving && walker.y<1.4 && walker.grounded && near(LIFT,2.6)) takeLift();
       else if (!onDeck) toggleCar();
     }
-    if(!driving && onDeck && (input.wasPressed('KeyG')||input.wasPressed('KeyX'))) {
+    if(!driving && onDeck && (flightToggle()||input.wasPressed('KeyX'))) {
       onDeck=false;follow.state.yaw=deckFollow.state.yaw;follow.state.pitch=deckFollow.state.pitch;scene.fog.density=.0052;
     }
     if(input.wasPressed('KeyT')) {skyTrial.reset();hud.flash('Skyline circuit reset');}
@@ -307,8 +310,8 @@ export function createGame(scene, camera, input, hud) {
       else {
         const event=stepTraversal(walker,{
           forward: input.forward,side:input.side,sprint:input.sprint,
-          jump:input.wasPressed('Space'),ascend:input.space,descend:input.descend,
-          toggleFlight:input.wasPressed('KeyG'),climbHeld:input.climb,dash:input.wasPressed('KeyZ'),
+          jump:!flightControls&&input.wasPressed('Space'),ascend:input.space,descend:input.descend||(flightControls&&walker.mode==='flight'&&input.climb),
+          toggleFlight:flightToggle(),climbHeld:input.climb&&(!flightControls||walker.mode!=='flight'),dash:input.wasPressed('KeyZ'),
           grapplePressed:input.wasPressed('KeyX'),grappleHeld:input.grapple,
         },cam().state.yaw,dt,traversalSpace,movers);
         if(event){hud.flash(event);if(event==='Landed')cam().kick(.18);if(event==='Dash pulse')cam().kick(.09);}

@@ -66,7 +66,7 @@ export function stepTraversal(s,input,yaw,dt,space,movers=[]) {
   }
   // A movement request is discrete per rendered frame; physics itself is
   // advanced in short slices at no more than 1/120 second.
-  const n=Math.max(1,Math.ceil(Math.min(dt,.125)*120)),h=Math.min(dt,.125)/n;
+  const n=Math.max(1,Math.ceil(Math.min(dt,.20)*120)),h=Math.min(dt,.20)/n;
   if(s.mode==='ground'&&input.jump&&s.grounded){s.vy=JUMP_SPEED;s.grounded=false;}
   const oldX=s.x,oldZ=s.z;
   for(let i=0;i<n;i++){
@@ -130,7 +130,7 @@ export function stepTraversal(s,input,yaw,dt,space,movers=[]) {
     if(s.y>=MAX_ALTITUDE)s.vy=Math.min(0,s.vy);
   }
   const velocity=Math.hypot(s.vx,s.vz);
-  s.speed=Math.hypot(s.x-oldX,s.z-oldZ)/Math.max(Math.min(dt,.125),1e-6);
+  s.speed=Math.hypot(s.x-oldX,s.z-oldZ)/Math.max(Math.min(dt,.20),1e-6);
   if(velocity>.3)s.yaw=turnToward(s.yaw,Math.atan2(s.vx,s.vz),dt);
   else if(len&&s.mode==='ground')s.yaw=turnToward(s.yaw,Math.atan2(dx,dz),dt);
   s.boosting=s.mode==='flight'&&(s.dashTime>0||(input.sprint&&Boolean(len||input.ascend||input.descend)));

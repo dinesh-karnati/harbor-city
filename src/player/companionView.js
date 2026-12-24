@@ -1,5 +1,6 @@
 // Original non-branded airborne support robots. Shared geometry merged by
 // finish means each figure needs only four draws, not dozens of component meshes.
+import { armorCompanionTemplate } from './armor.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -37,8 +38,11 @@ export function createCompanionView(scene) {
   const robots=Array.from({length:3},()=>{
     const g=new THREE.Group();for(const [m,geo] of shared)g.add(new THREE.Mesh(geo,m));g.scale.setScalar(.86);g.visible=false;scene.add(g);return g;
   });
+  // Load on first summon, not while the city is streaming.
+  let requested=false;
   const shield=new THREE.Mesh(new THREE.SphereGeometry(1.55,18,12),new THREE.MeshBasicMaterial({color:0x76eaff,wireframe:true,transparent:true,opacity:.4,depthWrite:false,toneMapped:false}));shield.visible=false;scene.add(shield);
   return {update(state,hero){
+    if(state.active&&!requested){requested=true;armorCompanionTemplate().then(parts=>{if(parts.length)for(const g of robots){g.clear();for(const {geometry,material} of parts)g.add(new THREE.Mesh(geometry,material));}}).catch(()=>{});}
     robots.forEach((m,i)=>{const u=state.units[i];m.visible=state.active&&Boolean(u);if(u){m.position.set(u.x,u.y-.7,u.z);m.rotation.set(.12,u.yaw,0,'YXZ');}});
     shield.visible=state.shield>0;shield.position.set(hero.x,(hero.y??0)+1.05,hero.z);
     if(shield.visible)shield.material.opacity=state.shield/.55*.4;

@@ -100,3 +100,7 @@ bounded. The camera is tighter at rest and opens up when moving fast.
 Press **Z** to energy-dash, including in flight; boost and dash leave short
 camera-facing energy trails. All collision, flight, market and Sentinel features
 remain in the same game.
+
+### Meridian Sentinel
+Select Sentinel in the character gallery or launch with `?character=sentinel&controls=flight`. The optional flight preset uses Space for takeoff/ascend, C/V for descent, F/G for toggling flight, Shift for boost and left-click for fire. B summons three armored companions. Classic controls remain available.
+Armor components adapted from [AEGIS by Mnilax](https://github.com/Mnilax/aegis) ([creator](https://x.com/mnilax)); see [modifications and license](public/assets/harbor/SOURCES.md).

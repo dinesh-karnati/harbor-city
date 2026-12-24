@@ -19,9 +19,9 @@ export function createInput(canvas) {
   canvas.addEventListener('mousedown', (e) => {
     dragging = true;
     // With the mouse captured, the left button fires.
-    if (e.button === 0 && document.pointerLockElement === canvas) { pressed.add('KeyF'); down.add('KeyF'); }
+    if (e.button === 0 && document.pointerLockElement === canvas) { pressed.add('MousePrimary'); down.add('MousePrimary'); }
   });
-  addEventListener('mouseup', () => { dragging = false; down.delete('KeyF'); });
+  addEventListener('mouseup', () => { dragging = false; down.delete('MousePrimary'); });
   addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== canvas && !dragging) return;
     mouseX += e.movementX;
@@ -38,7 +38,8 @@ export function createInput(canvas) {
     get descend() { return down.has('KeyV') || down.has('ControlLeft') || down.has('ControlRight'); },
     get climb() { return down.has('KeyC'); },
     get grapple() { return down.has('KeyX'); },
-    get fire() { return down.has('KeyF'); },
+    get fire() { return down.has('KeyF') || down.has('MousePrimary'); },
+    get primaryFire() { return down.has('MousePrimary'); },
     wasPressed: (code) => pressed.has(code),
     takeMouse() {
       const out = { x: mouseX, y: mouseY };

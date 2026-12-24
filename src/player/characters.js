@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 export const CAST = Object.freeze({
+  sentinel: { asset: 'sentinel-components', kind: 'armor', name: 'SENTINEL', role: 'MERIDIAN FLIGHT ARMOR', description: 'Articulated ceramic-blue alloy plates, panoramic visor and cyan energy strips.' },
   kai: { asset: 'hero-kai', name: 'KAI', role: 'NIGHT COURIER', description: 'Technical street jacket, cargo trousers, dark layered hair.' },
   rin: { asset: 'hero-rin', name: 'RIN', role: 'ARCADE REGULAR', description: 'Bold urban fashion, long violet hair, distinctive silhouette.' },
 });

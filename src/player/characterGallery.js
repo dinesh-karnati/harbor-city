@@ -1,4 +1,5 @@
 // A live inspection view of the actual game assets, rather than marketing renders.
+import { createArmorRig } from './armor.js';
 import * as THREE from 'three';
 import { initStreetAssets, loadStreetAsset } from '../core/streetAssets.js';
 import { CAST, currentCharacter, characterLink, prepareCharacter } from './characters.js';
@@ -9,7 +10,7 @@ export async function showCharacterGallery() {
   document.body.className = 'character-showcase';
   const shell = document.createElement('main');
   shell.className = 'cast-shell';
-  shell.innerHTML = '<header class="cast-header"><span>HARBOR CITY <b> // </b> AFTERGLOW</span><span>LIVE 3D ASSETS</span></header><section class="cast-stage"><div class="cast-info"><p class="cast-index">01 — PLAYABLE CAST</p><h1></h1><h2></h2><p class="cast-description"></p><div class="cast-motion"><button data-motion="idle" class="selected">IDLE</button><button data-motion="walk">WALK</button><button data-motion="close">CLOSE UP</button></div><a class="cast-play">PLAY AS THIS CHARACTER →</a><p class="cast-hint">Drag to rotate · actual in-game model</p></div><div class="cast-viewport" aria-label="Interactive 3D character preview"><div class="cast-loading">LOADING RIG…</div></div></section><footer class="cast-footer"><nav></nav><small>Models adapted from VRoid Project / pixiv Inc. · <a href="https://vroid.pixiv.help/hc/en-us/articles/4402394424089" target="_blank" rel="noopener">usage terms</a></small></footer>';
+  shell.innerHTML = '<header class="cast-header"><span>HARBOR CITY <b> // </b> AFTERGLOW</span><span>LIVE 3D ASSETS</span></header><section class="cast-stage"><div class="cast-info"><p class="cast-index">01 — PLAYABLE CAST</p><h1></h1><h2></h2><p class="cast-description"></p><div class="cast-motion"><button data-motion="idle" class="selected">IDLE</button><button data-motion="walk">WALK</button><button data-motion="close">CLOSE UP</button></div><a class="cast-play">PLAY AS THIS CHARACTER →</a><p class="cast-hint">Drag to rotate · actual in-game model</p></div><div class="cast-viewport" aria-label="Interactive 3D character preview"><div class="cast-loading">LOADING RIG…</div></div></section><footer class="cast-footer"><nav></nav><small>Models adapted from VRoid Project / pixiv Inc. · <a href="https://vroid.pixiv.help/hc/en-us/articles/4402394424089" target="_blank" rel="noopener">usage terms</a> · <a href="https://github.com/Mnilax/aegis">AEGIS by Mnilax</a> · <a href="https://x.com/mnilax">creator</a> (modified armor kit)</small></footer>';
   shell.querySelector('h1').textContent = profile.name;
   shell.querySelector('h2').textContent = profile.role;
   shell.querySelector('.cast-description').textContent = profile.description;
@@ -37,8 +38,7 @@ export async function showCharacterGallery() {
   const turntable=new THREE.Group();scene.add(turntable);
   let rig;
   try {
-    const {scene:character,animations}=await loadStreetAsset(profile.asset);
-    rig=prepareCharacter(character,animations);turntable.add(character);
+    rig=profile.kind==='armor'?await createArmorRig():await loadStreetAsset(profile.asset).then(({scene,animations})=>prepareCharacter(scene,animations));turntable.add(rig.character);
     shell.querySelector('.cast-loading').remove();
     viewport.dataset.ready='true';
   } catch(e){shell.querySelector('.cast-loading').textContent='CHARACTER COULD NOT LOAD';console.error(e);return;}
