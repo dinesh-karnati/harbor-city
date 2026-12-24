@@ -15,6 +15,7 @@ const CONTROLS = [
   ['T', 'Reset skyline circuit'],
   ['B', 'Summon / recall robots'],
   ['H', 'Drone training encounter'],
+  ['Z', 'Energy dash'],
   ['E', 'Cars / lifts'],
   ['Q', 'Switch weapon'],
   ['Click / F', 'Fire / air pulse'],
@@ -137,7 +138,7 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
       const assign=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
       const modes={ground:'ON FOOT',flight:boosting?'BOOST / FLIGHT':'FLIGHT',climb:'WALL CLIMB',swing:'ENERGY TETHER',glide:'FREE FALL'};
       assign(powerMode,driving?'VEHICLE':modes[mode]??'ON FOOT');
-      assign(powerHelp,driving?'E · EXIT TO USE POWERS':mode==='flight'?'WASD · STEER | SPACE ↑ | V ↓ | SHIFT BOOST':mode==='climb'?'W/S · CLIMB | SPACE · LEAP':mode==='swing'?'HOLD X · SWING | SPACE · REEL | V · EXTEND':'G · FLY | HOLD C · CLIMB | HOLD X · TETHER');
+      assign(powerHelp,driving?'E · EXIT TO USE POWERS':mode==='flight'?'WASD · STEER | SPACE ↑ | V ↓ | SHIFT BOOST | Z DASH':mode==='climb'?'W/S · CLIMB | SPACE · LEAP':mode==='swing'?'HOLD X · SWING | SPACE · REEL | V · EXTEND':'G · FLY | HOLD C · CLIMB | HOLD X · TETHER');
       assign(powerTrack,trialFinished?`CIRCUIT COMPLETE · ${trialTime.toFixed(1)} s | T RESET`:`SKYLINE ${gate}/${total} · ${trial??'TAKEOFF'}`);
       assign(marketInfo,`NIGHT MARKET ▪ ${Math.round(marketDistance)} m · GREEN MINIMAP MARKER`);
       assign(squadInfo,squad?`SENTINELS × 3 · ${Math.round(squadCharge)}% SHIELD | B RECALL`:'B · SUMMON SENTINELS | H TRAINING');

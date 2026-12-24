@@ -169,3 +169,14 @@ No commercial game models, music or third-party superhero likenesses are used.
 Sentinel support robots and the revised fictional energy-prop housings are
 original procedural geometry, MIT; no commercial superhero suits or
 real-world branded firearms are modeled.
+
+### Architectural and camera fidelity pass
+
+The detailed facade surfaces, window shading, four architectural families, dash
+feedback and energy trail meshes are original Harbor City procedural code, MIT.
+The user supplied Cinderglass (https://cinderglass-omega.vercel.app/) as a visual
+and gameplay reference. Its publicly served implementation was studied at a
+high level for detail budgeting, inset architecture and responsive camera
+principles; no reference source code, artwork, models, textures or music has
+been copied or bundled. Existing licensed sky and asphalt/sidewalk materials
+remain as credited above.

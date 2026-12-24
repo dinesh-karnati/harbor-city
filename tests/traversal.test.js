@@ -92,3 +92,15 @@ test('no delivery is completed while flying high above a parcel',()=>{
   assert.equal(d.update(0,{...target,y:30}).event,null);
   assert.equal(d.update(0,{...target,y:0}).event,'picked');
 });
+
+test('Z dash creates a brief controlled burst, respects cooldown and wall collision',()=>{
+  const b={x:20,z:0,w:10,d:10,h:20}, cw=new CollisionWorld();cw.addBox(15,-5,25,5,20);
+  const env=createTraversalSpace(cw,{buildings:[b]},{steps:[],solids:[]});
+  const s=walker(8,0,3,Math.PI/2);s.mode='flight';s.grounded=false;
+  stepTraversal(s,{...base,dash:true},Math.PI/2,1/60,env);
+  assert.ok(s.dashTime>0&&s.dashCooldown>0);
+  assert.ok(s.vx>40);
+  step(s,{forward:1},Math.PI/2,.5,env);
+  assert.ok(s.x<15,'dash must not tunnel through the wall');
+  assert.ok(s.dashCooldown>0);
+});

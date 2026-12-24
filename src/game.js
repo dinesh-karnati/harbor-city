@@ -16,6 +16,8 @@ import { buildMarket } from './world/market.js';
 import { createSkyCourse, createSkyTrial } from './world/skyTrial.js';
 import { createSkyTrialView } from './ui/skyTrialView.js';
 import { createPlayerModel } from './player/player.js';
+import { createArchitecture } from './world/architecture.js';
+import { cameraMotion } from './player/cameraMotion.js';
 import { createFollowCamera } from './player/followCamera.js';
 import { createGarage } from './cars/garage.js';
 import { createCarModel } from './cars/carModel.js';
@@ -43,6 +45,7 @@ export function createGame(scene, camera, input, hud) {
   const traversalSpace = createTraversalSpace(collision, layout, marketLayout);
   for(const b of [marketLayout.steps[0],...marketLayout.solids]) collision.addBox(b.minX,b.minZ,b.maxX,b.maxZ,b.height);
   const treeDetail = buildCity(scene, layout);
+  const architecture = createArchitecture(scene,layout.buildings);
   const sky = createSky(scene);
   const lights = createTrafficLights(scene, collision);
   const crowd = createPedestrians(scene, layout.blocks, collision);
@@ -68,7 +71,8 @@ export function createGame(scene, camera, input, hud) {
   const skyTrial = createSkyTrial(createSkyCourse(layout, marketLayout.center));
   const skyView = createSkyTrialView(scene);
   let onDeck = false;
-  let lowQuality=new URLSearchParams(location.search).get('quality')==='performance';
+  let qualityName=new URLSearchParams(location.search).get('quality')==='performance'?'performance':'balanced';
+  let lowQuality=isLowRenderQuality(qualityName);
 
   const garage = createGarage();
   const addCar = (car) => {
@@ -293,7 +297,8 @@ export function createGame(scene, camera, input, hud) {
       driving.model.place(driving, { dt, steer: input.side, brake: input.space });
       crowd.update(dt, null, [...circles, ...carCircles(driving)], driving,lowQuality?FAST_PEDESTRIAN_BUDGET:PEDESTRIAN_BUDGET);
       follow.followHeading(driving.yaw, driving.speed, dt);
-      follow.update(driving, 1.8, 9, dt);
+      const profile=cameraMotion(walker,{driving:true,speed:driving.speed});
+      follow.update(driving,profile.height,profile.distance,dt,profile);
     } else {
       crowd.update(dt, onDeck || walker.y>2.5 ? null : walker, circles, walker,lowQuality?FAST_PEDESTRIAN_BUDGET:PEDESTRIAN_BUDGET);
       const marketPeople = market.people.map(p=>({x:p.x,z:p.z,r:.32}));
@@ -303,10 +308,10 @@ export function createGame(scene, camera, input, hud) {
         const event=stepTraversal(walker,{
           forward: input.forward,side:input.side,sprint:input.sprint,
           jump:input.wasPressed('Space'),ascend:input.space,descend:input.descend,
-          toggleFlight:input.wasPressed('KeyG'),climbHeld:input.climb,
+          toggleFlight:input.wasPressed('KeyG'),climbHeld:input.climb,dash:input.wasPressed('KeyZ'),
           grapplePressed:input.wasPressed('KeyX'),grappleHeld:input.grapple,
         },cam().state.yaw,dt,traversalSpace,movers);
-        if(event)hud.flash(event);
+        if(event){hud.flash(event);if(event==='Landed')cam().kick(.18);if(event==='Dash pulse')cam().kick(.09);}
         if(powered(walker))arsenal.state.weapon=null;
         const trialEvent=skyTrial.update(dt,walker,true);
         if(trialEvent)hud.flash(trialEvent);
@@ -316,10 +321,11 @@ export function createGame(scene, camera, input, hud) {
       model.animate(walker, dt);
       // Over the right shoulder while a weapon is out.
       const yaw = cam().state.yaw;
-      const side = armed ? 0.75 : 0;
-      cam().update({ x: walker.x - Math.cos(yaw) * side, y: walker.y, z: walker.z + Math.sin(yaw) * side }, armed ? 1.75 : 1.6, armed ? 3.6 : powered(walker) ? (walker.mode==='climb'?6:8.8) : 6, dt);
+      const profile=cameraMotion(walker,{armed:Boolean(armed)});
+      const side=profile.shoulder;
+      cam().update({ x: walker.x - Math.cos(yaw) * side, y: walker.y, z: walker.z + Math.sin(yaw) * side }, profile.height,profile.distance,dt,profile);
     }
-    powers.update(dt,walker,model.root,driving);
+    powers.update(dt,walker,model.root,driving,camera);
     market.update(dt,driving??walker);
     skyView.update(skyTrial,driving??walker);
     updateCombat(dt);
@@ -334,6 +340,7 @@ export function createGame(scene, camera, input, hud) {
     });
     trafficLooks.update(driving ?? walker,lowQuality?FAST_TRAFFIC_BUDGET:TRAFFIC_BUDGET);
     treeDetail.update(driving ?? walker,lowQuality?FAST_TREE_BUDGET:TREE_BUDGET);
+    architecture.update(driving??walker,qualityName);
     sky.update(dt, camera, driving ?? walker);
     hud.update({
       driving: Boolean(driving),
@@ -354,7 +361,8 @@ export function createGame(scene, camera, input, hud) {
     treeDetail.update(walker,lowQuality?FAST_TREE_BUDGET:TREE_BUDGET);
     trafficLooks.update(walker,lowQuality?FAST_TRAFFIC_BUDGET:TRAFFIC_BUDGET);
     model.animate(walker, 0);
-    follow.update(walker, 1.6, 6, 0);
+    const profile=cameraMotion(walker);follow.update(walker,profile.height,profile.distance,0,profile);
+    architecture.update(walker,qualityName);
     lights.update(0);
     sky.update(0, camera, walker);
     newYork.update(0);
@@ -362,5 +370,5 @@ export function createGame(scene, camera, input, hud) {
     updateMission(0);
   }
 
-  return { update, prime, sound, setQuality(q){lowQuality=isLowRenderQuality(q);}, walker, garage, follow, crowd, playerModel: model, marketLayout, skyTrial, traversalSpace, market, squad, driving: () => driving };
+  return { update, prime, sound, setQuality(q){lowQuality=isLowRenderQuality(q);qualityName=q;}, walker, garage, follow, crowd, playerModel: model, marketLayout, skyTrial, traversalSpace, market, squad, architecture, driving: () => driving };
 }

@@ -1,5 +1,5 @@
 // Keyboard and mouse state. Mouse look uses pointer lock, or click-drag if lock is refused.
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyR', 'KeyF', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyG', 'KeyC', 'KeyX', 'KeyT', 'KeyB', 'KeyH', 'KeyV', 'ControlLeft', 'ControlRight']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyR', 'KeyF', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyG', 'KeyC', 'KeyX', 'KeyT', 'KeyB', 'KeyH', 'KeyZ', 'KeyV', 'ControlLeft', 'ControlRight']);
 
 export function createInput(canvas) {
   const down = new Set();

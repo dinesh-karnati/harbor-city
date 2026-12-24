@@ -20,7 +20,7 @@ export function createSky(scene) {
   new HDRLoader().load(assetUrl('afterglow/sunset-reflections.hdr'), env => {
     env.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = env;
-    scene.environmentIntensity = 0.48;
+    scene.environmentIntensity = 0.60;
     done();
   }, undefined, error => { console.warn('HDR reflection fallback', error); done(); });
   const sky = new THREE.Mesh(
@@ -84,8 +84,8 @@ export function createSky(scene) {
   sea.position.set(0, -0.05, SHORE_LIMIT + 4 + 350);
   scene.add(sea);
 
-  scene.add(new THREE.HemisphereLight(0xaabde9, 0x81717c, 1.45));
-  const sun = new THREE.DirectionalLight(0xffc496, 2.1);
+  scene.add(new THREE.HemisphereLight(0x9eafd8, 0x71616f, 1.16));
+  const sun = new THREE.DirectionalLight(0xffbb86, 2.45);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 400 });

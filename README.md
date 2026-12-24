@@ -89,3 +89,14 @@ drones; the ground game's original manual sci-fi combat still uses Q and F.
 Press **H** to start a fictional drone-training encounter without attacking
 city pedestrians. Performance mode uses smaller visual-only street-detail
 budgets; collision and the complete simulation stay unchanged.
+
+### Street-level fidelity pass
+
+Nearby buildings now render an original three-dimensional architectural layer:
+four styles with inset window cavities, frame geometry, projecting sills and
+warmer lit rooms. Distant buildings keep their inexpensive existing facade
+textures; a small nearest-building budget and cache keep the extra geometry
+bounded. The camera is tighter at rest and opens up when moving fast.
+Press **Z** to energy-dash, including in flight; boost and dash leave short
+camera-facing energy trails. All collision, flight, market and Sentinel features
+remain in the same game.

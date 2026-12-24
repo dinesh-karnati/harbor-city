@@ -12,7 +12,7 @@ const turnToward=(a,b,dt)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*Math.min(1,
 const ease=(v,target,rate,dt)=>target+(v-target)*Math.exp(-rate*dt);
 
 export function resetTraversal(walker) {
-  Object.assign(walker,{mode:'ground',vx:0,vz:0,anchor:null,rope:0,climb:null,boosting:false});
+  Object.assign(walker,{mode:'ground',vx:0,vz:0,anchor:null,rope:0,climb:null,boosting:false,dashTime:0,dashCooldown:0});
   return walker;
 }
 export const airborne = s=>s.mode==='flight'||s.mode==='swing'||s.mode==='glide'||s.mode==='climb'||!s.grounded;
@@ -21,9 +21,12 @@ export function stepTraversal(s,input,yaw,dt,space,movers=[]) {
   if(!s.mode)resetTraversal(s);
   if(!(dt>0))return null;
   let event=null;
+  s.dashTime=Math.max(0,(s.dashTime??0)-dt);s.dashCooldown=Math.max(0,(s.dashCooldown??0)-dt);
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
   let dx=fx*input.forward-fz*input.side,dz=fz*input.forward+fx*input.side;
   const len=Math.hypot(dx,dz);if(len){dx/=len;dz/=len;}
+  // Fictional dash burst is still constrained by the same swept collision.
+  if(input.dash&&s.dashCooldown===0&&s.mode!=='climb'&&s.mode!=='swing'){s.dashTime=.26;s.dashCooldown=1.25;if(!len){dx=fx;dz=fz;}s.vx=dx*(s.mode==='flight'?48:21);s.vz=dz*(s.mode==='flight'?48:21);event='Dash pulse';}
   if(input.toggleFlight) {
     if(s.mode==='flight'){s.mode='glide';event='Flight released';}
     else{ s.mode='flight';s.anchor=null;s.climb=null;s.grounded=false;s.y+=.045;s.vy=Math.max(s.vy,4);event='Flight engaged'; }
@@ -69,7 +72,8 @@ export function stepTraversal(s,input,yaw,dt,space,movers=[]) {
   for(let i=0;i<n;i++){
     const prevY=s.y;
     if(s.mode==='flight'){
-      const speed=input.sprint?BOOST_SPEED:FLIGHT_SPEED;
+      const speed=s.dashTime>0?48:input.sprint?BOOST_SPEED:FLIGHT_SPEED;
+      if(s.dashTime>0&&!len){const v=Math.hypot(s.vx,s.vz)||1;dx=s.vx/v;dz=s.vz/v;}
       s.vx=ease(s.vx,dx*speed,5.4,h);s.vz=ease(s.vz,dz*speed,5.4,h);
       s.vy=ease(s.vy,((input.ascend?1:0)-(input.descend?1:0))*(input.sprint?21:12),5.8,h);
       s.grounded=false;
@@ -82,7 +86,8 @@ export function stepTraversal(s,input,yaw,dt,space,movers=[]) {
     } else if(s.mode==='glide'){
       s.vx=ease(s.vx,dx*14,1.45,h);s.vz=ease(s.vz,dz*14,1.45,h);s.vy=Math.max(-27,s.vy-GRAVITY*h);
     } else {
-      const speed=input.sprint?SPRINT:WALK;
+      const speed=s.dashTime>0?22:input.sprint?SPRINT:WALK;
+      if(s.dashTime>0&&!len){const v=Math.hypot(s.vx,s.vz)||1;dx=s.vx/v;dz=s.vz/v;}
       s.vx=ease(s.vx,dx*speed,20,h);s.vz=ease(s.vz,dz*speed,20,h);
       s.vy-=GRAVITY*h;
     }
@@ -128,6 +133,6 @@ export function stepTraversal(s,input,yaw,dt,space,movers=[]) {
   s.speed=Math.hypot(s.x-oldX,s.z-oldZ)/Math.max(Math.min(dt,.125),1e-6);
   if(velocity>.3)s.yaw=turnToward(s.yaw,Math.atan2(s.vx,s.vz),dt);
   else if(len&&s.mode==='ground')s.yaw=turnToward(s.yaw,Math.atan2(dx,dz),dt);
-  s.boosting=s.mode==='flight'&&input.sprint&&Boolean(len||input.ascend||input.descend);
+  s.boosting=s.mode==='flight'&&(s.dashTime>0||(input.sprint&&Boolean(len||input.ascend||input.descend)));
   return event;
 }

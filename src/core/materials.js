@@ -28,7 +28,7 @@ function scannedSurface(name, meters, color, roughness, normalStrength) {
     normalMap: texture(base + '-normal.webp', linear),
     roughnessMap: texture(base + '-roughness.webp', linear),
     normalScale: new THREE.Vector2(normalStrength, normalStrength),
-    roughness, metalness: 0.02, envMapIntensity: 0.5,
+    roughness, metalness: 0.02, envMapIntensity: name==='road' ? .84 : .45,
   });
   material.onBeforeCompile = shader => {
     shader.uniforms.tileMeters = { value: meters };
@@ -89,7 +89,7 @@ export const geo = {
 };
 
 export const mat = {
-  asphalt: scannedSurface('road', 3.0, 0xaeb4be, 0.78, 0.38),
+  asphalt: scannedSurface('road', 3.0, 0x8a95a6, 0.51, 0.44),
   sidewalk: scannedSurface('pavement', 1.8, 0xe0d9ce, 0.94, 0.54),
   grass: surface('grass', 5, 0xc8d4b0),
   sand: surface('sand', 6, 0xf1d4b5),
