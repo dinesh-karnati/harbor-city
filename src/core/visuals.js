@@ -1,98 +1,110 @@
-// The rendering budget is independent of the gameplay simulation.
+// Lightweight one-pass cinematic finish. The scene is rendered once, highlights
+// are sampled locally instead of producing a full multi-resolution bloom chain.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createFpsSampler, createQualityPolicy } from './qualityPolicy.js';
 import { visualAssetsReady } from './textures.js';
+import { QUALITY_TIERS, parseMode, modeTier, pausedFrameNeeded } from './renderMode.js';
 
-// Soft shadows and HDR bloom are available in cinematic mode. On slower
-// devices we progressively reduce pixel cost, then skip the extra passes.
-export function createVisuals(renderer, scene, camera) {
-  const requested = new URLSearchParams(location.search).get('quality');
-  const forced = ['cinematic', 'performance'].includes(requested) ? requested : null;
-  const tiers = [
-    { name: 'cinematic', scale: 1, shadows: true, bloom: true },
-    { name: 'balanced', scale: 0.8, shadows: true, bloom: false },
-    { name: 'fast', scale: 0.6, shadows: true, bloom: false },
-    { name: 'performance', scale: 0.45, shadows: false, bloom: false },
-    { name: 'minimum', scale: 0.3, shadows: false, bloom: false },
-  ];
-  let tier = forced === 'cinematic' ? 0 : forced === 'performance' ? 3 : 0;
-  let composer = null;
-  const policy = createQualityPolicy({ tiers: tiers.length, initial: tier });
-  const sampler = createFpsSampler();
-  let shadowFrame = 0;
-  document.addEventListener('visibilitychange', () => { sampler.reset(); policy.resetStreak(); });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  // Count the entire scene, shadow and compositor work, not just the last
-  // full-screen output pass (which previously reported one draw call).
-  renderer.info.autoReset = false;
-  const gl = renderer.getContext();
-  const debug = gl.getExtension('WEBGL_debug_renderer_info');
-  renderer.domElement.dataset.gpuRenderer = debug
-    ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-    : gl.getParameter(gl.RENDERER);
-  const buildComposer = () => {
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.30, 0.48, 1.12));
+const afterglowPass = {
+  uniforms:{ tDiffuse:{value:null}, texel:{value:new THREE.Vector2(1,1)}, glow:{value:0.18} },
+  vertexShader:`varying vec2 vUv;
+    void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 texel;uniform float glow;varying vec2 vUv;
+    vec3 hot(vec2 uv){vec3 c=texture2D(tDiffuse,uv).rgb;return max(c-vec3(1.05),vec3(0.0));}
+    void main(){
+      vec3 col=texture2D(tDiffuse,vUv).rgb;
+      vec2 s=texel*3.0;
+      vec3 halo=(hot(vUv+vec2(s.x,0.0))+hot(vUv-vec2(s.x,0.0))+
+        hot(vUv+vec2(0.0,s.y))+hot(vUv-vec2(0.0,s.y)))*0.25;
+      col+=halo*glow;
+      // Cool shadow tint and restrained warm highlights; no crushed blacks.
+      float l=dot(col,vec3(0.2126,0.7152,0.0722));
+      col=mix(col*vec3(0.94,0.98,1.09),col,smoothstep(0.08,0.65,l));
+      float edge=dot(vUv-0.5,vUv-0.5);
+      col*=1.0-smoothstep(0.12,0.50,edge)*0.10;
+      gl_FragColor=vec4(col,1.0);
+    }`
+};
+
+export function createVisuals(renderer,scene,camera) {
+  const tiers=QUALITY_TIERS;
+  let mode=parseMode(new URLSearchParams(location.search).get('quality'));
+  let tier=modeTier(mode), policy=createQualityPolicy({tiers:tiers.length,initial:tier});
+  const sampler=createFpsSampler();
+  let composer=null,finish=null,shadowFrame=0,dirty=true,wasPlaying=false,lastReady=false,lastFrame=-Infinity;
+  document.addEventListener('visibilitychange',()=>{sampler.reset();policy.resetStreak();dirty=true;});
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.02;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.info.autoReset=false;
+  const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
+  const dataset=renderer.domElement.dataset;
+  dataset.gpuRenderer=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+  const buildComposer=()=>{
+    composer=new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene,camera));
+    finish=new ShaderPass(afterglowPass);
+    composer.addPass(finish);
     composer.addPass(new OutputPass());
   };
-  function resize() {
-    const q = tiers[tier];
-    const ratio = Math.min(devicePixelRatio, 1.25) * q.scale;
+  const staticBudgetUpdates=[];
+  scene.traverse(o=>{if(o.userData.updateRenderBudget)staticBudgetUpdates.push(o.userData.updateRenderBudget);});
+  function resize(){
+    const ratio=Math.min(devicePixelRatio,1.0)*tiers[tier].scale;
     renderer.setPixelRatio(ratio);
-    renderer.setSize(innerWidth, innerHeight);
-    if (composer) {
-      composer.setPixelRatio(ratio);
-      composer.setSize(innerWidth, innerHeight);
+    renderer.setSize(innerWidth,innerHeight);
+    if(composer){
+      composer.setPixelRatio(ratio);composer.setSize(innerWidth,innerHeight);
+      finish.uniforms.texel.value.set(1/Math.max(1,innerWidth*ratio),1/Math.max(1,innerHeight*ratio));
     }
+    dirty=true;
   }
-  function apply() {
-    const q = tiers[tier];
-    if (q.bloom && !composer) buildComposer();
-    renderer.shadowMap.enabled = q.shadows;
-    renderer.shadowMap.needsUpdate = q.shadows;
-    renderer.domElement.dataset.quality = q.name;
+  function apply(){
+    const q=tiers[tier];
+    if(q.post&&!composer)buildComposer();
+    if(finish)finish.uniforms.glow.value=q.glow;
+    renderer.shadowMap.enabled=q.shadows;
+    renderer.shadowMap.needsUpdate=q.shadows;
+    dataset.quality=q.name;
+    dataset.qualityMode=mode;
     resize();
   }
-  // Static repeating fine detail can opt into distance compaction.
-  // Collect once: creation of the static city is synchronous and complete.
-  const staticBudgetUpdates = [];
-  scene.traverse(object => {
-    if (object.userData.updateRenderBudget) staticBudgetUpdates.push(object.userData.updateRenderBudget);
-  });
+  function setMode(next){
+    mode=parseMode(next);tier=modeTier(mode);
+    policy=createQualityPolicy({tiers:tiers.length,initial:tier});sampler.reset();
+    delete dataset.measuredFps;
+    apply();return mode;
+  }
   apply();
   return {
-    resize,
-    render(now, playing = true) {
-      if (document.hidden) { sampler.reset(); policy.resetStreak(); return null; }
-      for (const update of staticBudgetUpdates) update(camera.position);
-      renderer.info.reset();
-      const q = tiers[tier];
-      // Shadow refresh is amortized instead of redrawing the entire shadow
-      // scene at 60 Hz. Dynamic objects still cast moving shadows.
-      renderer.shadowMap.needsUpdate = q.shadows && shadowFrame++ % 4 === 0;
-      if (q.bloom) composer.render(); else renderer.render(scene, camera);
-      const eligible = playing && !document.hidden && visualAssetsReady();
-      if (!eligible) { policy.resetStreak(); delete renderer.domElement.dataset.measuredFps; }
-      const fps = sampler.frame(now, eligible);
-      if (fps !== null) {
-        renderer.domElement.dataset.measuredFps = fps.toFixed(1);
-        renderer.domElement.dataset.drawCalls = String(renderer.info.render.calls);
-        renderer.domElement.dataset.triangles = String(renderer.info.render.triangles);
-        if (!forced && policy.record(fps)) {
-          tier = policy.tier;
-          apply();
-          sampler.reset(); // Ignore quality-transition and shader warm-up frames.
-        }
+    resize,setMode,get mode(){return mode;},get quality(){return tiers[tier].name;},
+    render(now,playing=true){
+      if(document.hidden){sampler.reset();policy.resetStreak();dirty=true;return null;}
+      const ready=visualAssetsReady();
+      if(!playing&&!pausedFrameNeeded({dirty,wasPlaying,ready,lastReady,now,lastFrame})){
+        sampler.reset();return null;
       }
-      return eligible ? fps : null;
-    },
+      for(const update of staticBudgetUpdates)update(camera.position);
+      const q=tiers[tier];
+      renderer.info.reset();
+      renderer.shadowMap.needsUpdate=q.shadows&&(dirty||!wasPlaying||shadowFrame++%q.shadowInterval===0);
+      if(q.post)composer.render();else renderer.render(scene,camera);
+      dirty=false;wasPlaying=playing;lastReady=ready;lastFrame=now;
+      dataset.drawCalls=String(renderer.info.render.calls);
+      dataset.triangles=String(renderer.info.render.triangles);
+      const eligible=playing&&ready;
+      if(!eligible){policy.resetStreak();delete dataset.measuredFps;}
+      const fps=sampler.frame(now,eligible);
+      if(fps!==null){
+        dataset.measuredFps=fps.toFixed(1);
+        if(mode==='auto'&&policy.record(fps)){tier=policy.tier;apply();sampler.reset();}
+      }
+      return eligible?fps:null;
+    }
   };
 }
