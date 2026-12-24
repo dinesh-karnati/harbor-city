@@ -18,6 +18,39 @@ const surface = (name, meters, color = 0xffffff) => {
   return material;
 };
 
+// Photogrammetry-derived albedo, tangent-space normal and roughness maps.
+// World-space projection keeps the physical tile size the same on every slab.
+function scannedSurface(name, meters, color, roughness, normalStrength) {
+  const base = 'afterglow/' + name;
+  const linear = { colorSpace: THREE.NoColorSpace };
+  const material = new THREE.MeshStandardMaterial({
+    color, map: texture(base + '-color.webp'),
+    normalMap: texture(base + '-normal.webp', linear),
+    roughnessMap: texture(base + '-roughness.webp', linear),
+    normalScale: new THREE.Vector2(normalStrength, normalStrength),
+    roughness, metalness: 0.02, envMapIntensity: 0.5,
+  });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.tileMeters = { value: meters };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float tileMeters;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 worldTile = vec4(transformed,1.0);
+        #ifdef USE_INSTANCING
+          worldTile = instanceMatrix * worldTile;
+        #endif
+        vec3 w = (modelMatrix * worldTile).xyz;
+        vec2 tile = abs(normal.y) > 0.5 ? vec2(w.x,-w.z) :
+          (abs(normal.x) > 0.5 ? vec2(w.z,w.y) : vec2(w.x,w.y));
+        vMapUv = tile / tileMeters;
+        vNormalMapUv = vMapUv;
+        vRoughnessMapUv = vMapUv;
+      `);
+  };
+  material.customProgramCacheKey = () => 'scanned-surface-v1';
+  return material;
+}
+
 // World-space UVs keep texture scale consistent across differently sized instances.
 function worldCoordinates(source, varying) {
   return source.replace('#include <common>', '#include <common>\nvarying vec3 ' + varying + ';')
@@ -56,8 +89,8 @@ export const geo = {
 };
 
 export const mat = {
-  asphalt: surface('asphalt', 5, 0xcfc9c5),
-  sidewalk: surface('sidewalk', 3.6, 0xe7e4df),
+  asphalt: scannedSurface('road', 3.0, 0xaeb4be, 0.78, 0.38),
+  sidewalk: scannedSurface('pavement', 1.8, 0xe0d9ce, 0.94, 0.54),
   grass: surface('grass', 5, 0xc8d4b0),
   sand: surface('sand', 6, 0xf1d4b5),
   paint: lambert(0xc4c4ba),
@@ -71,10 +104,10 @@ export const mat = {
   sign: lambert(0x245350),
   white: lambert(0xeee5d6),
   trunk: lambert(0x5a4030),
-  leaves: lambert(0xd0dfb7),
+  leaves: lambert(0x9eb7a9),
   metal: lambert(0x3a3d45),
   wall: lambert(0x6e6468),
-  lampGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.7, 0.68) }),
+  lampGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.88) }),
   signal: basic(0xffffff),
   pool: new THREE.MeshBasicMaterial({
     color: 0xffb566, map: softPool(), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -116,7 +149,7 @@ export function createFacadeMaterial(index) {
         if (abs(vFacadeNormal.y) < 0.5) {
           float warm = smoothstep(0.15, 0.38, facadeSample.r - facadeSample.b);
           float bright = smoothstep(0.27, 0.55, facadeSample.g) * smoothstep(0.48, 0.82, facadeSample.r);
-          totalEmissiveRadiance += facadeSample * warm * bright * 2.2;
+          totalEmissiveRadiance += facadeSample * warm * bright * 1.4;
         }`);
   };
   return material;

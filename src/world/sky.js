@@ -1,10 +1,11 @@
 // Sunset sky with a sun disc, fog, sea, and the sun light that casts soft shadows.
 import * as THREE from 'three';
-import { texture } from '../core/textures.js';
+import { texture, assetUrl, trackVisualAsset } from '../core/textures.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { SHORE_LIMIT } from '../config.js';
 
 const SUN_DIR = new THREE.Vector3(-0.30, 0.10, 0.91).normalize();
-const HORIZON = 0xe1a58b;
+const HORIZON = 0x877d91;
 
 export function createSky(scene) {
   scene.fog = new THREE.FogExp2(HORIZON, 0.0052);
@@ -12,7 +13,16 @@ export function createSky(scene) {
   const sunsetMap = texture('sunset-environment.webp', { repeat: false });
   sunsetMap.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = sunsetMap;
-  scene.environmentIntensity = 0.60;
+  scene.environmentIntensity = 0.38;
+  // Real, CC0, unclipped urban sunset radiance for reflections, not a
+  // visible second horizon. The original sky remains the only background.
+  const done = trackVisualAsset();
+  new HDRLoader().load(assetUrl('afterglow/sunset-reflections.hdr'), env => {
+    env.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = env;
+    scene.environmentIntensity = 0.48;
+    done();
+  }, undefined, error => { console.warn('HDR reflection fallback', error); done(); });
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(800, 32, 16),
     new THREE.ShaderMaterial({
@@ -36,11 +46,13 @@ export function createSky(scene) {
               + texture2D(sunsetMap, vec2(1.0 - edgeDistance, uv.y)).rgb) * 0.5;
             c = mix(edgeColor, c, smoothstep(0.0, 0.075, edgeDistance));
           }
+          float skyHeight = smoothstep(-0.07,0.60,d.y);
+          c = mix(c * vec3(0.72,0.67,0.85), vec3(0.055,0.074,0.19), skyHeight * 0.74);
           float alignment = max(dot(d, sunDir), 0.0);
-          c += vec3(1.2, 0.46, 0.12) * pow(alignment, 90.0) * 0.30;
+          c += vec3(1.2, 0.46, 0.12) * pow(alignment, 90.0) * 0.22;
           // The source panorama contains only diffuse sunset haze, no sun
           // disk. This single analytic disk is aligned with the world light.
-          c += vec3(4.0, 2.0, 0.70) * smoothstep(0.9994, 0.99975, alignment);
+          c += vec3(2.7, 1.35, 0.52) * smoothstep(0.9994, 0.99975, alignment);
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -72,11 +84,11 @@ export function createSky(scene) {
   sea.position.set(0, -0.05, SHORE_LIMIT + 4 + 350);
   scene.add(sea);
 
-  scene.add(new THREE.HemisphereLight(0xd2e1fc, 0xa89a87, 2.0));
-  const sun = new THREE.DirectionalLight(0xffc087, 2.8);
+  scene.add(new THREE.HemisphereLight(0xaabde9, 0x81717c, 1.45));
+  const sun = new THREE.DirectionalLight(0xffc496, 2.1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 400 });
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 400 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.05;
   sun.shadow.radius = 2.4;

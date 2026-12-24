@@ -10,11 +10,11 @@ export function trackVisualAsset() {
 }
 export const visualAssetsReady = () => outstanding === 0;
 export const assetUrl = (file) => import.meta.env.BASE_URL + 'assets/harbor/' + file;
-export function texture(file, { repeat = true } = {}) {
+export function texture(file, { repeat = true, colorSpace = THREE.SRGBColorSpace } = {}) {
   if (cache.has(file)) return cache.get(file);
   const finished = trackVisualAsset();
   const map = new THREE.TextureLoader().load(assetUrl(file), finished, undefined, finished);
-  map.colorSpace = THREE.SRGBColorSpace;
+  map.colorSpace = colorSpace;
   map.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   map.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   map.anisotropy = 4;
