@@ -103,3 +103,29 @@ Pinned binary checksums (SHA-256):
 
 - `src/world/arcadeDistrict.js`: original CanvasTexture storefront murals, brand lettering, interior illustrations, and shared Three.js trim geometry; no third-party or generated image assets. MIT repository code.
 - `src/player/player.js`: original navy/coral streetwear material treatment applied to the credited CC0 Casual Walker; existing model, rig and textures retained. No Higgsfield job or third-party character likeness.
+
+### Afterglow graphics: scanned materials and HDR reflections
+
+All seven files are freely licensed [Poly Haven CC0 assets](https://polyhaven.com/license), not Higgsfield generations. No generation prompts or job IDs apply. The six maps were resized/compressed as WebP (1024px color, 512px normal and roughness); the Radiance HDR was linearly downsampled to 512×256 using `tools/downsample-hdr.mjs` without clipping radiance. HDR is used as environment reflections only, not a second visible sky or sun.
+
+| File under `afterglow/` | Original source / author | Processing tool | Higgsfield prompt / job ID | License |
+|---|---|---|---|---|
+| road-color.webp | [asphalt_02 (Rob Tuytel)](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg) | Pillow resize and WebP encoding | None; existing CC0 source | CC0 1.0 |
+| road-normal.webp | [asphalt_02 (Rob Tuytel)](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_nor_gl_1k.jpg) | Pillow resize and WebP encoding | None; existing CC0 source | CC0 1.0 |
+| road-roughness.webp | [asphalt_02 (Rob Tuytel)](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_rough_1k.jpg) | Pillow resize and WebP encoding | None; existing CC0 source | CC0 1.0 |
+| pavement-color.webp | [concrete_pavement (Charlotte Baglioni)](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_diff_1k.jpg) | Pillow resize and WebP encoding | None; existing CC0 source | CC0 1.0 |
+| pavement-normal.webp | [concrete_pavement (Charlotte Baglioni)](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_nor_gl_1k.jpg) | Pillow resize and WebP encoding | None; existing CC0 source | CC0 1.0 |
+| pavement-roughness.webp | [concrete_pavement (Charlotte Baglioni)](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement/concrete_pavement_rough_1k.jpg) | Pillow resize and WebP encoding | None; existing CC0 source | CC0 1.0 |
+| sunset-reflections.hdr | [sunset_jhbcentral (Dimitrios Savva (photography), Greg Zaal (processing))](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/sunset_jhbcentral_1k.hdr) | Node.js / Three.js HDRLoader, linear downsample | None; existing CC0 source | CC0 1.0 |
+
+Pinned SHA-256 of committed derivatives:
+
+- `road-color.webp`: `0019c8afc679ea4552f6f51a8b4c8cb32e33ad1a2a8d296e29386875bb79a2b8` (346,812 bytes).
+- `road-normal.webp`: `a0fc3a721f0ab2ffa87debee0ef51cfd57e5ed98bcaeffcd0d594a8623a6742d` (60,466 bytes).
+- `road-roughness.webp`: `5bbbbf2c87a2160595b6f57d3fdc3059a020a6c4998f5db14ed592b3507200c1` (50,890 bytes).
+- `pavement-color.webp`: `af12a7c03e947aa774b25f82bf4f820b0f9ac055a4cf190ee8b37c53539cc167` (206,478 bytes).
+- `pavement-normal.webp`: `3224eb09c28add55a800572c04d58c6de10ec0eef8c613184b912e3de4c590fa` (45,130 bytes).
+- `pavement-roughness.webp`: `6e254b43b9b645720634003cae98f13552e8ab347852c47037079c2f4a2e9719` (1,426 bytes).
+- `sunset-reflections.hdr`: `b3eaacced52027e23470dfc4973451b6da09d628e2770026314fe005fe35cc09` (409,665 bytes).
+
+The UI was independently authored in CSS/DOM and the color grade in GLSL/Three.js. The user-provided Behance page was a visual reference only; no graphics, typography assets, characters, or game imagery from that project were copied.
