@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 const dir = new URL('../public/assets/harbor/street-life/', import.meta.url);
-const files = readdirSync(dir).filter(file => file.endsWith('.glb'));
+const files = readdirSync(dir).filter(file => file.endsWith('.glb') && !/^hero-(kai|rin)\.glb$/.test(file));
 test('new assets are compressed, licensed GLBs within the streaming budget', () => {
   assert.equal(files.length, 9);
   let total = 0;

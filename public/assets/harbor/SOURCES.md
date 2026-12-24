@@ -129,3 +129,25 @@ Pinned SHA-256 of committed derivatives:
 - `sunset-reflections.hdr`: `b3eaacced52027e23470dfc4973451b6da09d628e2770026314fe005fe35cc09` (409,665 bytes).
 
 The UI was independently authored in CSS/DOM and the color grade in GLSL/Three.js. The user-provided Behance page was a visual reference only; no graphics, typography assets, characters, or game imagery from that project were copied.
+### Afterglow playable cast (Kai and Rin)
+
+The actual 3D meshes, clothing, facial textures and rigs are pixiv Inc.'s VRoid
+Project sample models **AvatarSample_C** and **AvatarSample_B**, respectively.
+They are free for commercial/non-commercial use, editing and free redistribution
+under the [VRoid sample-model terms](https://vroid.pixiv.help/hc/en-us/articles/4402394424089).
+They are **not CC0 or MIT**, and their copyright remains with pixiv. Do not
+re-license or sell the standalone data or imply pixiv endorsement. These
+derivatives are provided as no-cost game content. Design reference only:
+the user-supplied Behance project shows Valorant promotional artwork; none of
+that artwork or its characters is bundled.
+
+| Output | Source (pinned mirror) | Changes |
+|---|---|---|
+| `hero-kai.glb` | [AvatarSample_C](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_C.vrm) / [official model](https://hub.vroid.com/en/characters/1248981995540129234/models/8640547963669442173) | Retargeted animation, merged same-material primitives, compressed textures, retained blink shape, lit clothing |
+| `hero-rin.glb` | [AvatarSample_B](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_B.vrm) / [official model](https://hub.vroid.com/en/characters/7939147878897061040/models/2292219474373673889) | Same preparation |
+
+Both animations are retargeted from the previously credited tevy Casual Walker CC0 idle/walk clips (no Mixamo or protected-game animation). Reproducible conversion scripts: `tools/retarget_avatar.mjs` and `tools/compact_avatar.py`. The character names are game aliases; the assets are not exclusive originals.
+
+Pinned input SHA-256: AvatarSample_C `395d5b04696e888f07bc856ae01bf72a974b7e773132c7443dc59d1688045b8a`; AvatarSample_B `4a271bd3b5a3d19e054fd113ee154635b72e7141f4a8ccbcdba3c7f9cea6ee8d`.
+
+Outputs SHA-256: hero-kai `5a400f48341d124eacbf9d00af7410f844000c2e77819f942a1434d4246c2f6a` (1,584,592 bytes); hero-rin `0343bde35f4195e6bbfc733ff52a11d25c20aafdf2ed1be42f952328448f3af8` (1,877,080 bytes).

@@ -7,6 +7,9 @@ import { createVisuals } from './core/visuals.js';
 import { initStreetAssets } from './core/streetAssets.js';
 import { parseMode } from './core/renderMode.js';
 
+if (new URLSearchParams(location.search).get('view') === 'characters') {
+  import('./player/characterGallery.js').then(m => m.showCharacterGallery());
+} else {
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 document.body.appendChild(renderer.domElement);
 initStreetAssets(renderer);
@@ -37,8 +40,11 @@ renderer.setAnimationLoop((now) => {
   hud.setFps(visuals.render(now, !hud.paused),visuals.quality);
   renderer.domElement.dataset.heroModel = game.garage.cars[0].model.root.userData.precisionVehicleLoaded ? 'precision' : 'fallback';
   renderer.domElement.dataset.humanRig = game.playerModel.root.userData.humanRigLoaded ? "rigged" : "fallback";
+  renderer.domElement.dataset.character = game.playerModel.root.userData.characterKey ?? 'loading';
   renderer.domElement.dataset.trafficModels = String(game.garage.cars.filter(car => car.model.root.userData.trafficMeshLoaded).length);
   input.endFrame();
 });
 
 if (import.meta.env.DEV) window.__game = { ...game, renderer, scene, camera };
+
+}

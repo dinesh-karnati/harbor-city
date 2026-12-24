@@ -67,4 +67,4 @@ Ideas to build next: a bounty mission, sound, better models, rooftop climbing, p
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Original source code: MIT. See [LICENSE](LICENSE). Third-party visual assets have separate terms in [asset provenance](public/assets/harbor/SOURCES.md); VRoid sample derivatives are not MIT or CC0.

@@ -1,5 +1,6 @@
 // Original Harbor City presentation, built around the live 3D scene.
 import './hud.css';
+import { characterLink, currentCharacter, CAST } from '../player/characters.js';
 import { parseMode } from '../core/renderMode.js';
 
 const CONTROLS = [
@@ -38,6 +39,9 @@ export function createHud({ onPlay, onQuality = () => {}, initialQuality = 'auto
   arrow.setAttribute('aria-hidden','true');
   play.append(arrow);
   content.append(play);
+  const cast = el('a', 'cast-menu-link', 'Character: ' + CAST[currentCharacter()].name + ' · inspect / change');
+  cast.href = characterLink(currentCharacter(), true);
+  content.append(cast);
   const quality=el('div','quality-controls');
   quality.append(el('div','control-label','Graphics quality'));
   const qualityButtons=el('div','quality-options');
