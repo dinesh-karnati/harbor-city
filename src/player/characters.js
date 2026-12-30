@@ -13,6 +13,13 @@ export function characterLink(key, gallery = false) {
   if (gallery) url.searchParams.set('view', 'characters'); else url.searchParams.delete('view');
   return url.href;
 }
+export function characterMaterialProfile(name='') {
+  if (/_HAIR/.test(name)) return {roughness:.51,envMapIntensity:.46};
+  if (/_SKIN/.test(name)) return {roughness:.77,envMapIntensity:.20};
+  if (/_EYE/.test(name)) return {roughness:.46,envMapIntensity:.24};
+  if (/_CLOTH/.test(name)) return {roughness:.87,envMapIntensity:.15};
+  return null;
+}
 export function prepareCharacter(character, animations) {
   character.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(character);
@@ -25,6 +32,10 @@ export function prepareCharacter(character, animations) {
   const blinkMeshes = [];
   character.traverse(o => {
     if (!o.isMesh) return;
+    for (const material of (Array.isArray(o.material)?o.material:[o.material])) {
+      const style=characterMaterialProfile(material?.name);
+      if(style&&material?.isMeshStandardMaterial) Object.assign(material,style);
+    }
     o.castShadow = true;
     o.receiveShadow = false;
     if (o.morphTargetDictionary?.Blink !== undefined) blinkMeshes.push(o);

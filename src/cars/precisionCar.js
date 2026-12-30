@@ -8,12 +8,12 @@ const physical = (color, metalness, roughness, clearcoat = 0) => new THREE.MeshP
   color, metalness, roughness, clearcoat, clearcoatRoughness: 0.14, envMapIntensity: 0.85,
 });
 const finish = {
-  HarborPaint: physical(0xa83c1c, 0.48, 0.35, 0.72),
+  HarborPaint: physical(0xb85b31, 0.43, 0.29, 0.88),
   HarborDarkPaint: physical(0x242a30, 0.45, 0.30, 0.4),
   HarborTrim: new THREE.MeshStandardMaterial({ color: 0x282d31, roughness: 0.76 }),
   HarborGlass: new THREE.MeshPhysicalMaterial({
-    color: 0x354957, metalness: 0.20, roughness: 0.16, clearcoat: 0.9,
-    clearcoatRoughness: 0.15, opacity: 0.84, transparent: true, depthWrite: true, side: THREE.FrontSide,
+    color: 0x435965, metalness: 0.18, roughness: 0.21, clearcoat: 0.9,
+    clearcoatRoughness: 0.15, opacity: 1, transparent: false, depthWrite: true, side: THREE.FrontSide,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }),
   HarborMetal: physical(0x9aa5ac, 0.78, 0.30),
@@ -23,7 +23,7 @@ const finish = {
   HarborSignal: new THREE.MeshStandardMaterial({ color: 0x9a4910, emissive: 0xff8d0c, emissiveIntensity: 0.10, roughness: 0.3 }),
   HarborDashboard: new THREE.MeshStandardMaterial({ color: 0x153b48, emissive: 0x1d6c85, emissiveIntensity: 0.30, roughness: 0.4 }),
 };
-finish.HarborPaint.envMapIntensity = 0.90;
+finish.HarborPaint.envMapIntensity = 1.04;
 const tireMaterial = new THREE.MeshStandardMaterial({ color: 0x202126, roughness: 0.94 });
 const treadMaterial = new THREE.MeshStandardMaterial({ color: 0x101116, roughness: 0.94 });
 const alloyMaterial = physical(0x9ca2ab, 0.82, 0.25, 0.2);
@@ -98,18 +98,18 @@ function makePlate() {
 
 // Sample the real bodywork rather than placing flat lights in midair. The
 // ribbon follows the curved rear surface and has a tiny decal-like clearance.
-function surfaceRibbon(model, from, to, low, high, offset, material) {
+function surfaceRibbon(model, from, to, low, high, offset, material, front=false) {
   const ray = new THREE.Raycaster();
   const positions = [], indices = [];
   for (let i = 0; i <= 16; i++) {
     const x = from + (to - from) * i / 16;
     for (const y of [low, high]) {
-      ray.set(new THREE.Vector3(x, y, -5), new THREE.Vector3(0, 0, 1));
+      ray.set(new THREE.Vector3(x,y,front?5:-5),new THREE.Vector3(0,0,front?-1:1));
       const hit = ray.intersectObject(model, true)[0];
       if (!hit) return null;
-      positions.push(x, y, hit.point.z - offset);
+      positions.push(x,y,hit.point.z+(front?offset:-offset));
     }
-    if (i) { const a = (i - 1) * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    if (i) { const a = (i - 1) * 2; if(front) indices.push(a,a+2,a+1,a+1,a+2,a+3); else indices.push(a,a+1,a+2,a+1,a+3,a+2); }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -132,6 +132,13 @@ function makeRearDetails(model, brakeLamp) {
   ]) {
     const ribbon = surfaceRibbon(model, lo, hi, y0, y1, gap, material);
     if (ribbon) details.add(ribbon);
+  }
+  // Follow the actual front bumper; never float a grille or lamp in space.
+  const grille = surfaceRibbon(model,-.61,.61,.39,.49,.009,housing,true);
+  if(grille) details.add(grille);
+  for(const [lo,hi] of [[-.77,-.35],[.35,.77]]) {
+    const lamp=surfaceRibbon(model,lo,hi,.72,.755,.011,finish.HarborHeadlamp,true);
+    if(lamp) details.add(lamp);
   }
   for (const x of [-.64, .64]) {
     const housing = new THREE.Mesh(new THREE.TorusGeometry(.046, .011, 8, 28), surround);

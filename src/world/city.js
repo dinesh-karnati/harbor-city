@@ -7,6 +7,8 @@ import { createStreetProps, ALL_STREET_NAMES } from './streetProps.js';
 import { facadeRepeatCounts } from './facadeGrid.js';
 import { createTreeDetail } from './treeDetail.js';
 import { buildUrbanDetail } from './urbanDetail.js';
+import { buildStreetFidelity, createStorefrontMaterials } from './streetFidelity.js';
+import { storefrontStyle } from './streetFidelityPlan.js';
 import { geo, mat, instances, createFacadeMaterial, facadeCount } from '../core/materials.js';
 
 export function buildCity(scene, layout) {
@@ -59,9 +61,10 @@ export function buildCity(scene, layout) {
         edges.push({ x: line + off, y: 0.022, z: start + BLOCK / 2, sx: 0.10, sz: BLOCK - 7 });
         edges.push({ x: start + BLOCK / 2, y: 0.022, z: line + off, sx: BLOCK - 7, sz: 0.10 });
       }
-      for (const end of [start + 4.1, start + BLOCK - 4.1]) {
-        stopBars.push({ x: line, y: 0.024, z: end, sx: 11.6, sz: 0.28 });
-        stopBars.push({ x: end, y: 0.024, z: line, sx: 0.28, sz: 11.6 });
+      for (const sign of [-1,1]) {
+        const end=sign>0?start+BLOCK-5.5:start+5.5;
+        stopBars.push({ x: line-sign*3.5, y: 0.024, z: end, sx: 5.7, sz: 0.28 });
+        stopBars.push({ x: end, y: 0.024, z: line+sign*3.5, sx: 0.28, sz: 5.7 });
       }
       for (const off of [-0.18, 0.18]) {
         centres.push({ x: line + off, y: 0.02, z: start + BLOCK / 2, sx: 0.14, sz: BLOCK - 8 });
@@ -98,7 +101,7 @@ export function buildCity(scene, layout) {
   ]);
   const trim = [];
   const storefronts = [];
-  const glass = [];
+  const glass = Array.from({length:4},()=>[]);
   layout.buildings.forEach((b, i) => {
     trim.push({ x: b.x, y: 0.08, z: b.z, sx: b.w + 0.09, sy: 0.35, sz: b.d + 0.09 });
     trim.push({ x: b.x, y: 3.35, z: b.z, sx: b.w + 0.20, sy: 0.18, sz: b.d + 0.20 });
@@ -111,14 +114,15 @@ export function buildCity(scene, layout) {
       const z = b.z + side * (b.d / 2 + 0.035);
       for (let x = b.x - b.w / 2 + 2.0; x < b.x + b.w / 2 - 1.1; x += 3.35) {
         storefronts.push({ x, y: 1.55, z, sx: 2.70, sy: 2.65, sz: 0.13 });
-        glass.push({ x, y: 1.60, z: z + side * 0.073, sx: 2.37, sy: 2.30, sz: 0.025 });
+        glass[storefrontStyle(i)].push({ x, y: 1.60, z: z + side * 0.143, sx: 2.37, sy: 2.30, ry: side>0?0:Math.PI });
       }
     }
   });
   scene.add(instances(geo.pillar, mat.roof, roofs, { cast: true, receive: true }));
   scene.add(instances(geo.pillar, mat.trim, trim, { receive: true }));
   scene.add(instances(geo.box, mat.storefront, storefronts, { receive: true }));
-  scene.add(instances(geo.box, mat.storefrontGlass, glass, { receive: true }));
+  const shopMaterials=createStorefrontMaterials();
+  glass.forEach((panes,i)=>scene.add(instances(new THREE.PlaneGeometry(1,1),shopMaterials[i],panes,{receive:true})));
 
   // Sculpted, multi-lobed foliage with subtle color variation, still only
   // two draw batches (trunks and crowns) for every single tree.
@@ -141,6 +145,7 @@ export function buildCity(scene, layout) {
   scene.add(instances(geo.flat, mat.pool, layout.lamps.map((l) => ({ ...out(l, 1.8), y: 0.18, sx: 8, sz: 8 })), { radius: 120 }));
   buildStreetProps(scene, layout);
   buildUrbanDetail(scene, layout);
+  buildStreetFidelity(scene);
 
   // Boundary wall on the three landward sides.
   const W = WORLD_LIMIT;

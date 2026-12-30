@@ -47,7 +47,7 @@ export function createSky(scene) {
             c = mix(edgeColor, c, smoothstep(0.0, 0.075, edgeDistance));
           }
           float skyHeight = smoothstep(-0.07,0.60,d.y);
-          c = mix(c * vec3(0.72,0.67,0.85), vec3(0.055,0.074,0.19), skyHeight * 0.74);
+          c = mix(c * vec3(0.84,0.79,0.94), vec3(0.055,0.074,0.19), skyHeight * 0.74);
           float alignment = max(dot(d, sunDir), 0.0);
           c += vec3(1.2, 0.46, 0.12) * pow(alignment, 90.0) * 0.22;
           // The source panorama contains only diffuse sunset haze, no sun
@@ -84,13 +84,13 @@ export function createSky(scene) {
   sea.position.set(0, -0.05, SHORE_LIMIT + 4 + 350);
   scene.add(sea);
 
-  scene.add(new THREE.HemisphereLight(0x9eafd8, 0x71616f, 1.16));
-  const sun = new THREE.DirectionalLight(0xffbb86, 2.45);
+  scene.add(new THREE.HemisphereLight(0xa9c1ed, 0x85746b, 1.30));
+  const sun = new THREE.DirectionalLight(0xffbf91, 2.65);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 400 });
   sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = 0.035;
   sun.shadow.radius = 2.4;
   scene.add(sun, sun.target);
 

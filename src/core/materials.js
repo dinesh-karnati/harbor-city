@@ -33,21 +33,28 @@ function scannedSurface(name, meters, color, roughness, normalStrength) {
   material.onBeforeCompile = shader => {
     shader.uniforms.tileMeters = { value: meters };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float tileMeters;')
+      .replace('#include <common>', '#include <common>\nuniform float tileMeters; varying vec3 vScannedWorld;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 worldTile = vec4(transformed,1.0);
         #ifdef USE_INSTANCING
           worldTile = instanceMatrix * worldTile;
         #endif
         vec3 w = (modelMatrix * worldTile).xyz;
+        vScannedWorld = w;
         vec2 tile = abs(normal.y) > 0.5 ? vec2(w.x,-w.z) :
           (abs(normal.x) > 0.5 ? vec2(w.z,w.y) : vec2(w.x,w.y));
         vMapUv = tile / tileMeters;
         vNormalMapUv = vMapUv;
         vRoughnessMapUv = vMapUv;
       `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScannedWorld;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float variation = sin(vScannedWorld.x * .39 + sin(vScannedWorld.z*.17)*1.7) * sin(vScannedWorld.z*.27 + vScannedWorld.x*.12);
+        diffuseColor.rgb *= 1.0 + variation*.065;
+      `);
   };
-  material.customProgramCacheKey = () => 'scanned-surface-v1';
+  material.customProgramCacheKey = () => 'scanned-surface-v2';
   return material;
 }
 
@@ -89,7 +96,7 @@ export const geo = {
 };
 
 export const mat = {
-  asphalt: scannedSurface('road', 3.0, 0x8a95a6, 0.51, 0.44),
+  asphalt: scannedSurface('road', 3.0, 0xa1a3a7, 0.72, 0.55),
   sidewalk: scannedSurface('pavement', 1.8, 0xe0d9ce, 0.94, 0.54),
   grass: surface('grass', 5, 0xc8d4b0),
   sand: surface('sand', 6, 0xf1d4b5),

@@ -186,3 +186,10 @@ remain as credited above.
 **AEGIS by Mnilax:** [original repository](https://github.com/Mnilax/aegis) · [creator](https://x.com/mnilax).
 Source: `models/glb/titan.glb`, revision `25d61f1164977eeb1739b3f65f5efcb68875e3c7`, under the [AEGIS Attribution License 1.0](AEGIS-LICENSE.txt).
 Harbor City uses a modified subset of the generic articulated armor panels. The original head, faceplate and chest core are excluded; colors, helmet, chest lights, assembly, posing, animation and companion batches are modified or newly authored for the Meridian Sentinel. No sound assets are imported, nor is the AEGIS name used as Harbor City's own branding.
+
+### Roadmap fidelity pass (2026-12-29)
+
+- `src/world/streetFidelity.js` and `src/world/streetFidelityPlan.js`: original deterministic CanvasTexture road-arrow, tire-wear and repair decals, four illustrated storefront window materials and placement. No third-party images or generated external assets; MIT repository code. Canvas maps are generated at runtime, so there are no new downloadable asset binaries.
+- `src/world/city.js` and `src/world/urbanDetail.js`: original corrected lane approach markings and visual-only detail batching, MIT.
+- `src/core/materials.js`, `src/world/sky.js`, `src/cars/precisionCar.js`: original shader/material refinements and body-conforming lamp/grille meshes. Existing precision coupe, sky and CC0 scanned images retain their previously listed licenses.
+- `src/player/characters.js`: runtime material tuning only (existing VRoid derivatives and attribution unchanged; no original new rig is claimed).
