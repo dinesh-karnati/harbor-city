@@ -247,7 +247,7 @@ export function buildMarket(scene,layout) {
   }
   const actors=new THREE.Group(), fallback=new THREE.Group();
   market.add(actors,fallback);
-  let rig=null,time=0,lastFocus=center;
+  let rig=null,time=0,lastFocus=center,lastQuality="balanced";
   const fallbackBatches=[capsule,sphere,cyl,cyl].map((geometry,i)=>{
     const count=people.length*(i>=2?2:1),m=new THREE.InstancedMesh(geometry,
       i===1?mat.skin:i===2?mat.jeans:enamel,count);
@@ -280,14 +280,17 @@ export function buildMarket(scene,layout) {
   createCrowdPoses(actors,people).then(result=>{
     rig=result;
     fallback.visible=false;
-    update(0,lastFocus);
+    update(0,lastFocus,lastQuality);
   }).catch(error=>console.warn('Market crowd rigs unavailable; keeping compact silhouettes.',error));
-  function update(dt,focus){
+  function update(dt,focus,quality=lastQuality){
+    lastQuality=quality;
     lastFocus=focus??lastFocus;
     time+=dt;
     const dist=Math.hypot(lastFocus.x-center.x,lastFocus.z-center.z);
-    const visible=dist<95;
-    actors.visible=visible&&Boolean(rig);fallback.visible=visible&&!rig;
+    const lean=quality==="performance"||quality==="minimum";
+    const visible=dist<(lean?62:88);
+    const detailed=visible&&Boolean(rig)&&dist<(lean?26:52);
+    actors.visible=detailed;fallback.visible=visible&&!detailed;
     if(!visible)return;
     for(const p of people) {
       if(p.role!=='walker')continue;
@@ -296,7 +299,7 @@ export function buildMarket(scene,layout) {
       p.yaw=Math.atan2(Math.cos(t)*3.8,-Math.sin(t)*12.1);
       p.phase+=dt*4;
     }
-    if(rig)rig.update(indexes); else poseFallback();
+    if(detailed)rig.update(indexes); else poseFallback();
   }
   update(0,center);
   return {update,people,get rigReady(){return Boolean(rig);}};

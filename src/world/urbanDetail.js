@@ -46,8 +46,8 @@ export function buildUrbanDetail(scene, layout) {
       vents.push({x:b.x+b.w*0.29,y:b.h+0.7,z:b.z-b.d*0.24,sx:1.2,sy:1.0,sz:1.8});
     }
   });
-  scene.add(instances(geo.box, cloth, awnings, {cast:true}));
-  scene.add(instances(geo.box, mat.trim, columns, {receive:true}));
+  scene.add(instances(geo.box, cloth, awnings, {cast:true,radius:125}));
+  scene.add(instances(geo.box, mat.trim, columns, {receive:true,radius:125}));
   scene.add(instances(geo.box, mat.trim, panels, {cast:true}));
   scene.add(instances(geo.box, bronze, vents, {cast:true}));
   if (signs.length) {
@@ -82,7 +82,7 @@ export function buildUrbanDetail(scene, layout) {
     covers.push({x:start+d,y:0.013,z:line-2.1,sx:0.36,sz:0.36});
   }
   scene.add(instances(geo.flat,gutter,edges,{receive:true}));
-  scene.add(instances(geo.disc,darkMetal,covers,{receive:true}));
-  scene.add(instances(geo.flat,darkMetal,grates,{receive:true}));
-  scene.add(instances(geo.flat,gutter,slots));
+  scene.add(instances(geo.disc,darkMetal,covers,{receive:true,radius:105}));
+  scene.add(instances(geo.flat,darkMetal,grates,{receive:true,radius:105}));
+  scene.add(instances(geo.flat,gutter,slots,{radius:100}));
 }

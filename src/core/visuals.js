@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createFpsSampler, createQualityPolicy } from './qualityPolicy.js';
+import { createFrameMetrics } from './frameMetrics.js';
 import { visualAssetsReady } from './textures.js';
 import { QUALITY_TIERS, parseMode, modeTier, pausedFrameNeeded } from './renderMode.js';
 
@@ -33,10 +34,12 @@ const afterglowPass = {
 export function createVisuals(renderer,scene,camera) {
   const tiers=QUALITY_TIERS;
   let mode=parseMode(new URLSearchParams(location.search).get('quality'));
-  let tier=modeTier(mode), policy=createQualityPolicy({tiers:tiers.length,initial:tier});
-  const sampler=createFpsSampler();
+  let tier=modeTier(mode), policy=createQualityPolicy({tiers:tiers.length,initial:tier,fastReadings:5});
+  const sampler=createFpsSampler({sampleMs:2000});
+  const timing=createFrameMetrics();
+  let lastReport=-Infinity;
   let composer=null,finish=null,shadowFrame=0,dirty=true,wasPlaying=false,lastReady=false,lastFrame=-Infinity;
-  document.addEventListener('visibilitychange',()=>{sampler.reset();policy.resetStreak();dirty=true;});
+  document.addEventListener('visibilitychange',()=>{sampler.reset();timing.reset();policy.resetStreak();dirty=true;});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.02;
   renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -76,18 +79,18 @@ export function createVisuals(renderer,scene,camera) {
   }
   function setMode(next){
     mode=parseMode(next);tier=modeTier(mode);
-    policy=createQualityPolicy({tiers:tiers.length,initial:tier});sampler.reset();
-    delete dataset.measuredFps;
+    policy=createQualityPolicy({tiers:tiers.length,initial:tier,fastReadings:5});sampler.reset();timing.reset();
+    delete dataset.measuredFps;delete dataset.p95FrameMs;delete dataset.onePercentLow;delete dataset.frameSamples;
     apply();return mode;
   }
   apply();
   return {
     resize,setMode,get mode(){return mode;},get quality(){return tiers[tier].name;},
     render(now,playing=true){
-      if(document.hidden){sampler.reset();policy.resetStreak();dirty=true;return null;}
+      if(document.hidden){sampler.reset();timing.reset();policy.resetStreak();dirty=true;return null;}
       const ready=visualAssetsReady();
       if(!playing&&!pausedFrameNeeded({dirty,wasPlaying,ready,lastReady,now,lastFrame})){
-        sampler.reset();return null;
+        sampler.reset();timing.reset();return null;
       }
       const q=tiers[tier];
       for(const update of staticBudgetUpdates)update(camera.position,q.name);
@@ -100,9 +103,12 @@ export function createVisuals(renderer,scene,camera) {
       const eligible=playing&&ready;
       if(!eligible){policy.resetStreak();delete dataset.measuredFps;}
       const fps=sampler.frame(now,eligible);
+      const metrics=timing.frame(now,eligible);
+      if(!eligible){delete dataset.p95FrameMs;delete dataset.onePercentLow;delete dataset.frameSamples;}
+      if(metrics&&now-lastReport>1000){lastReport=now;dataset.p95FrameMs=metrics.p95.toFixed(1);dataset.onePercentLow=metrics.onePercentLow.toFixed(1);dataset.frameSamples=String(metrics.samples);}
       if(fps!==null){
         dataset.measuredFps=fps.toFixed(1);
-        if(mode==='auto'&&policy.record(fps)){tier=policy.tier;apply();sampler.reset();}
+        if(mode==='auto'&&policy.record(fps)){tier=policy.tier;apply();sampler.reset();timing.reset();}
       }
       return eligible?fps:null;
     }

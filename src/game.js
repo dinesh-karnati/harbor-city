@@ -329,7 +329,7 @@ export function createGame(scene, camera, input, hud) {
       cam().update({ x: walker.x - Math.cos(yaw) * side, y: walker.y, z: walker.z + Math.sin(yaw) * side }, profile.height,profile.distance,dt,profile);
     }
     powers.update(dt,walker,model.root,driving,camera);
-    market.update(dt,driving??walker);
+    market.update(dt,driving??walker,qualityName);
     skyView.update(skyTrial,driving??walker);
     updateCombat(dt);
     updateMission(dt);
@@ -369,7 +369,7 @@ export function createGame(scene, camera, input, hud) {
     lights.update(0);
     sky.update(0, camera, walker);
     newYork.update(0);
-    market.update(0,walker);skyView.update(skyTrial,walker);
+    market.update(0,walker,qualityName);skyView.update(skyTrial,walker);
     updateMission(0);
   }
 

@@ -104,3 +104,19 @@ remain in the same game.
 ### Meridian Sentinel
 Select Sentinel in the character gallery or launch with `?character=sentinel&controls=flight`. The optional flight preset uses Space for takeoff/ascend, C/V for descent, F/G for toggling flight, Shift for boost and left-click for fire. B summons three armored companions. Classic controls remain available.
 Armor components adapted from [AEGIS by Mnilax](https://github.com/Mnilax/aegis) ([creator](https://x.com/mnilax)); see [modifications and license](public/assets/harbor/SOURCES.md).
+
+### Roadmap fidelity
+
+The road-detail pass adds directional approach markings, subtle lane wear and
+repair patches, corrected lane-specific stop lines, and varied glazed storefront
+interiors. The existing Harbor GT now has more readable copper clearcoat,
+body-conforming front grille/lamp accents and revised glass. Sunset lighting
+and licensed interim character materials were tuned without changing their rigs.
+The market's detailed animated people switch to a budgeted silhouette fallback
+at distance; collisions and movement remain unchanged.
+
+Canvas diagnostics now expose `data-p95-frame-ms`, `data-one-percent-low` and
+`data-frame-samples` during eligible visible gameplay, in addition to measured
+FPS, draw calls, triangles and adaptive quality. These are rolling diagnostics,
+not a guarantee of any hardware's frame rate. See
+[validation notes](docs/visual-validation/roadmap-fidelity.md).
